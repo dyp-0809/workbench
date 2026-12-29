@@ -1,20 +1,14 @@
-import { useEffect, useRef } from 'react';
-import * as echarts from 'echarts';
+import { lazy, Suspense } from 'react';
+import { LoadBoundary } from './LoadBoundary.jsx';
+
+const ChartCanvas = lazy(() => import('./ChartCanvas.jsx'));
 
 function Chart({ option, height = 240 }) {
-  const container = useRef(null);
-  useEffect(() => {
-    if (!container.current) return undefined;
-    const chart = echarts.init(container.current);
-    chart.setOption(option);
-    const resize = () => chart.resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(container.current);
-    window.addEventListener('resize', resize);
-    requestAnimationFrame(resize);
-    return () => { observer.disconnect(); window.removeEventListener('resize', resize); chart.dispose(); };
-  }, [option]);
-  return <div ref={container} style={{ width: '100%', minWidth: 0, height }} />;
+  return <LoadBoundary>
+    <Suspense fallback={<div style={{ height }} role="status">正在加载图表…</div>}>
+      <ChartCanvas option={option} height={height} />
+    </Suspense>
+  </LoadBoundary>;
 }
 
 function donutOption(data, palette, options = {}) {

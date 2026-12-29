@@ -27,3 +27,8 @@ _Avoid_: 默认关闭经期
 **来源隔离**:
 When one source fails or is unavailable, omit only that source's candidates while preserving successful sources and their status.
 _Avoid_: 聚合失败即清空
+## 业务模块入口
+
+`src/content-hub.js` 负责数据库初始化、服务组装、路由、首页聚合和备份。每个 Hub 实例通过工厂注入同一数据库连接和时钟，避免在模块全局缓存用户数据。
+
+`src/modules/` 下的 records、prompts、skills、tasks、cycle、stock、expiring、overseas 分别处理编程记录、提示词、技能目录、待办、周期、股票、到期提醒及出海业务。shared 只放通用转换函数。股票研判仍由独立的 stock-research 系列文件负责。

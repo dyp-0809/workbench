@@ -3,3 +3,4 @@ export { copyToClipboard } from './clipboard.js';
 export { formatBytes } from './format.js';
 export { Chart, donutOption } from './chart.jsx';
 export { Empty, DescriptionList, SectionCard, Metric, NumberRoller, PasswordInput, LoadingButton, statusTagVariant, statusTagLabel } from './components.jsx';
+export { LoadBoundary } from './LoadBoundary.jsx';

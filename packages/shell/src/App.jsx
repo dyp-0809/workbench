@@ -1,5 +1,7 @@
-import * as LucideIcons from 'lucide-react';
-import { createElement, memo, useEffect, useMemo, useRef, useState } from 'react';
+import MoveUp from 'lucide-react/dist/esm/icons/chevron-up.mjs';
+import MoveDown from 'lucide-react/dist/esm/icons/chevron-down.mjs';
+import GripVertical from 'lucide-react/dist/esm/icons/grip-vertical.mjs';
+import { createElement, lazy, Suspense, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { useToastManager, ToastProvider, Toaster } from '@appica/ui-react/toast';
@@ -25,19 +27,32 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { LayoutGrid, LayoutDashboard, Book, FileText, Database, Settings, Bolt, ChevronRight, CircleCheckFilled, CircleXFilled, Copy, ChartBar, Home, Checklist, Alarm, BrandX, Box, History, Palette, ChartPie, ChartCandle, ChartLine, Target, Wallet, Archive, Books, CalendarEvent } from '@appica/icons-react';
 
 // Core 共享能力
-import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQUEST_END_EVENT, API_REQUEST_ERROR_EVENT, formatBytes, Chart, donutOption, Empty, SectionCard, DescriptionList, Metric, NumberRoller, PasswordInput, LoadingButton } from '@personal-workbench/core';
+import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQUEST_END_EVENT, API_REQUEST_ERROR_EVENT, formatBytes, Chart, donutOption, Empty, SectionCard, DescriptionList, Metric, NumberRoller, PasswordInput, LoadingButton, LoadBoundary } from '@personal-workbench/core';
 
-// 业务模块
-import { TaskPage } from '@personal-workbench/module-tasks';
-import { ExpiringItemsPage } from '@personal-workbench/module-expiring';
-import { ContentArchivePage, XOverviewPage, LibraryPage, MaterialsPage, RepliesPage, StylePage, AnalyticsPage, DailyTweetsPage } from '@personal-workbench/module-x';
+import { loadPageData } from './pageData.js';
 
-import { MenstrualCyclePage } from '@personal-workbench/module-cycle';
-import { KindlePage } from '@personal-workbench/module-kindle';
-import { ProgrammingRecordsPage } from '@personal-workbench/module-records';
-import { AIDashboardPage, PromptPage, SkillsPage } from '@personal-workbench/module-ai';
-import { StockEntryPlansPage, StockMarketPage, StockPositionsPage, StockEventsPage, StockResearchPage } from '@personal-workbench/module-stock';
-import { OverseasPage } from '@personal-workbench/module-overseas';
+const TaskPage = lazy(() => import('../../module-tasks/src/TaskPage.jsx').then(m => ({ default: m.TaskPage })));
+const ExpiringItemsPage = lazy(() => import('../../module-expiring/src/ExpiringItemsPage.jsx').then(m => ({ default: m.ExpiringItemsPage })));
+const ContentArchivePage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.ContentArchivePage })));
+const XOverviewPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.XOverviewPage })));
+const LibraryPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.LibraryPage })));
+const MaterialsPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.MaterialsPage })));
+const RepliesPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.RepliesPage })));
+const StylePage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.StylePage })));
+const AnalyticsPage = lazy(() => import('../../module-x/src/AnalyticsPage.jsx').then(m => ({ default: m.AnalyticsPage })));
+const DailyTweetsPage = lazy(() => import('../../module-x/src/DailyTweetsPage.jsx').then(m => ({ default: m.DailyTweetsPage })));
+const MenstrualCyclePage = lazy(() => import('../../module-cycle/src/MenstrualCyclePage.jsx').then(m => ({ default: m.MenstrualCyclePage })));
+const KindlePage = lazy(() => import('../../module-kindle/src/KindlePage.jsx').then(m => ({ default: m.KindlePage })));
+const ProgrammingRecordsPage = lazy(() => import('../../module-records/src/ProgrammingRecordsPage.jsx').then(m => ({ default: m.ProgrammingRecordsPage })));
+const AIDashboardPage = lazy(() => import('../../module-ai/src/AIDashboardPage.jsx').then(m => ({ default: m.AIDashboardPage })));
+const PromptPage = lazy(() => import('../../module-ai/src/PromptPage.jsx').then(m => ({ default: m.PromptPage })));
+const SkillsPage = lazy(() => import('../../module-ai/src/SkillsPage.jsx').then(m => ({ default: m.SkillsPage })));
+const StockEntryPlansPage = lazy(() => import('../../module-stock/src/StockEntryPlansPage.jsx').then(m => ({ default: m.StockEntryPlansPage })));
+const StockMarketPage = lazy(() => import('../../module-stock/src/StockMarketPage.jsx').then(m => ({ default: m.StockMarketPage })));
+const StockPositionsPage = lazy(() => import('../../module-stock/src/StockPositionsPage.jsx').then(m => ({ default: m.StockPositionsPage })));
+const StockEventsPage = lazy(() => import('../../module-stock/src/StockEventsPage.jsx').then(m => ({ default: m.StockEventsPage })));
+const StockResearchPage = lazy(() => import('../../module-stock/src/StockResearchPage.jsx').then(m => ({ default: m.StockResearchPage })));
+const OverseasPage = lazy(() => import('../../module-overseas/src/OverseasPage.jsx').then(m => ({ default: m.OverseasPage })));
 
 const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const MENU_STORAGE_KEY = 'x-assistant-navigation';
@@ -155,9 +170,30 @@ function pageFromPath(pathname) {
 }
 
 
+function PageHeading({ page, dashboard, pageTitle, settingsSection }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer;
+    const tick = () => {
+      setNow(new Date());
+      timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
+    };
+    timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const lunarToday = page === 'dashboard-v2' ? dashboard?.calendar?.days?.find((day) => day.date === localDateKey(now))?.lunarLabel : null;
+  const greeting = now.getHours() < 12 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好';
+  const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
+  const headerTitle = page === 'dashboard-v2' ? `${greeting}，${todayLabel}` : pageTitle;
+  return (
+    <div>
+      <h1>{headerTitle} <time className="dashboard-clock" dateTime={now.toISOString()}><NumberRoller value={now.getHours() * 60 + now.getMinutes()} format={formatClockValue} ariaLabel={now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })} /></time></h1>
+      <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
+    </div>
+  );
+}
+
 function AppInner() {
-  const [clockNow, setClockNow] = useState(() => new Date());
-  useEffect(() => { const timer = window.setInterval(() => setClockNow(new Date()), 1000); return () => window.clearInterval(timer); }, []);
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('x-assistant-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   useEffect(() => {
     localStorage.setItem('x-assistant-theme', themeMode);
@@ -169,7 +205,7 @@ function AppInner() {
   const [page, setPage] = useState(() => pageFromPath(window.location.pathname));
   const [dailyTweetsDirty, setDailyTweetsDirty] = useState(false);
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const previousPageRef = useRef(page);
+  const refreshId = useRef(0);
   const [openGroups, setOpenGroups] = useState(() => new Set(Object.entries(GROUP_KEYS).filter(([, keys]) => keys.includes(page)).map(([key]) => key)));
   useEffect(() => { setOpenGroups((current) => { const next = new Set(current); for (const [key, keys] of Object.entries(GROUP_KEYS)) if (keys.includes(page)) next.add(key); return next; }); }, [page]);
   const [dashboard, setDashboard] = useState(null);
@@ -181,6 +217,7 @@ function AppInner() {
   const [style, setStyle] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [modelSettings, setModelSettings] = useState({ configured: false, provider: 'openai-compatible', endpoint: '', model: '' });
+  const modelInitialized = useRef(false);
   const [modelInput, setModelInput] = useState({ provider: 'openai-compatible', endpoint: 'https://api.openai.com/v1/chat/completions', model: '', apiKey: '' });
   const [availableModels, setAvailableModels] = useState([]);
   const [discovering, setDiscovering] = useState(false);
@@ -188,7 +225,7 @@ function AppInner() {
   const [profileInput, setProfileInput] = useState({ identity: '', audience: '', themes: '', perspective: '', boundaries: '', language: 'zh', tone: 'direct', length: 'short' });
   const [filters, setFilters] = useState({ topic: '', language: '', status: '' });
   const [materialInput, setMaterialInput] = useState({ content: '', topic: '', mayQuoteVerbatim: false });
-  const [notice, setNotice] = useState('');
+  const [loadFailure, setLoadFailure] = useState(null);
   const [pendingRequestIds, setPendingRequestIds] = useState(() => new Set());
   const [backupInput, setBackupInput] = useState({ password: '', archive: '', confirmation: '' });
   const [settingsSection, setSettingsSection] = useState('model');
@@ -224,27 +261,35 @@ function AppInner() {
     };
   }, [toast, page]);
 
+  const activePage = useRef(page);
   const refresh = async () => {
-    try {
-      const [nextDashboard, nextPacks, nextMaterials, nextReplies, nextStyle, nextSchedules, nextModelSettings, nextPairing, nextContentArchive, nextStocks] = await Promise.all([
-        api('/dashboard'), api('/content-packs'), api('/materials'), api('/reply-sessions'), api('/style'), api('/schedules'), api('/model-settings'), api('/pairing-code'), api('/content-feedback-archive'), api('/stock-positions')
-      ]);
-      setDashboard(nextDashboard);
-      setPacks(nextPacks.packs);
-      setMaterials(nextMaterials.materials);
-      setReplies(nextReplies.sessions);
-      setStyle(nextStyle);
-      setSchedules(nextSchedules.schedules);
-      setModelSettings(nextModelSettings);
-      setPairingCode(nextPairing);
-      setContentArchive(nextContentArchive.entries);
-      setStockPositions(nextStocks.positions || []);
-      setProfileInput((current) => current.identity ? current : { ...nextDashboard.profile, themes: nextDashboard.profile.themes.join('、') });
-      setModelInput((current) => ({ ...current, provider: nextModelSettings.provider || current.provider, endpoint: nextModelSettings.endpoint || current.endpoint, model: nextModelSettings.model || current.model, apiKey: nextModelSettings.apiKey || current.apiKey }));
-      setNotice('');
-    } catch (error) {
-      setNotice(error.message);
+    if (activePage.current !== page) return;
+    const id = ++refreshId.current;
+    const data = await loadPageData(page, api);
+    if (id !== refreshId.current) return;
+    if (data.dashboard) {
+      setDashboard(data.dashboard);
+      setProfileInput(current => current.identity ? current : { ...data.dashboard.profile, themes: data.dashboard.profile.themes.join('、') });
     }
+    if (data.packs) setPacks(data.packs.packs);
+    if (data.materials) setMaterials(data.materials.materials);
+    if (data.replies) setReplies(data.replies.sessions);
+    if (data.style) setStyle(data.style);
+    if (data.schedules) setSchedules(data.schedules.schedules);
+    if (data.model) {
+      setModelSettings(data.model);
+      if (page === 'settings' && !modelInitialized.current) {
+        modelInitialized.current = true;
+        setModelInput(current => ({
+          ...current, provider: data.model.provider || current.provider, endpoint: data.model.endpoint || current.endpoint,
+          model: data.model.model || current.model, apiKey: data.model.apiKey || current.apiKey
+        }));
+      }
+    }
+    if (data.pairing) setPairingCode(data.pairing);
+    if (data.archive) setContentArchive(data.archive.entries);
+    if (data.stocks) setStockPositions(data.stocks.positions || []);
+    setLoadFailure(data.error ? { page, message: data.error } : null);
   };
   function navigate(nextPage, entityId) {
     const resolvedPage = nextPage === 'calendar' ? 'dashboard-v2' : nextPage;
@@ -269,10 +314,10 @@ function AppInner() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [dailyTweetsDirty, page]);
-  useEffect(() => { refresh(); }, []);
   useEffect(() => {
-    if (page === 'dashboard-v2' && previousPageRef.current !== page) refresh();
-    previousPageRef.current = page;
+    activePage.current = page;
+    refresh();
+    return () => { refreshId.current++; };
   }, [page]);
   const topics = useMemo(() => [...new Set(packs.flatMap((pack) => pack.candidates.map((candidate) => candidate.topic)))], [packs]);
   const filteredPacks = useMemo(() => packs.filter((pack) => (!filters.status || pack.retentionStatus === filters.status) && (!filters.topic || pack.candidates.some((candidate) => candidate.topic === filters.topic)) && (!filters.language || pack.candidates.some((candidate) => candidate.language === filters.language))), [filters, packs]);
@@ -305,18 +350,13 @@ function AppInner() {
   async function addMaterial() { await withFeedback(async () => { await api('/materials', { method: 'POST', body: JSON.stringify(materialInput) }); setMaterialInput({ content: '', topic: '', mayQuoteVerbatim: false }); await refresh(); }, '素材已保存'); }
   async function saveSchedule(weekday, values) { await withFeedback(async () => { await api(`/schedules/${weekday}`, { method: 'PUT', body: JSON.stringify(values) }); await refresh(); }); }
   async function discoverModels() { await withFeedback(async () => { setDiscovering(true); const result = await api('/model-settings/discover', { method: 'POST', body: JSON.stringify(modelInput) }); setAvailableModels(result.models); setModelInput((current) => ({ ...current, model: result.models.includes(current.model) ? current.model : result.models[0] })); }, '模型服务已连通，已拉取可用模型'); setDiscovering(false); }
-  async function saveModel() { await withFeedback(async () => { await api('/model-settings', { method: 'PUT', body: JSON.stringify(modelInput) }); await refresh(); }, '模型配置已保存至 SQLite'); }
+  async function saveModel() { await withFeedback(async () => { await api('/model-settings', { method: 'PUT', body: JSON.stringify(modelInput) }); modelInitialized.current = false; await refresh(); }, '模型配置已保存至 SQLite'); }
   async function saveProfile() { await withFeedback(async () => { await api('/profile', { method: 'PUT', body: JSON.stringify({ ...profileInput, themes: profileInput.themes.split(/[、,，]/).map((item) => item.trim()).filter(Boolean) }) }); await refresh(); }, '内容定位已保存'); }
   async function exportBackup() { await withFeedback(async () => { const result = await api('/backups/export', { method: 'POST', body: JSON.stringify({ password: backupInput.password }) }); const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([result.archive], { type: 'application/json' })); link.download = `x-assistant-backup-${new Date().toISOString().slice(0, 10)}.json`; link.click(); URL.revokeObjectURL(link.href); }, '加密备份已下载'); }
   async function restoreBackup() { await withFeedback(async () => { await api('/backups/restore', { method: 'POST', body: JSON.stringify(backupInput) }); await refresh(); setBackupInput({ password: '', archive: '', confirmation: '' }); }, '备份已恢复；恢复前快照已保留在本机'); }
 
   const customPageLabel = navigationGroups.flatMap((group) => group.items).find((item) => item.key === page)?.label;
   const pageTitle = customPageLabel || pageLabels.get(page) || '首页';
-  const now = clockNow;
-  const lunarToday = page === 'dashboard-v2' ? dashboard?.calendar?.days?.find((day) => day.date === localDateKey(now))?.lunarLabel : null;
-  const greeting = now.getHours() < 12 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好';
-  const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
-  const headerTitle = page === 'dashboard-v2' ? `${greeting}，${todayLabel}` : pageTitle;
 
   return (
     <div className="workspace flex">
@@ -386,10 +426,7 @@ function AppInner() {
           </Button>
         </div>
         <header className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
-          <div>
-            <h1>{headerTitle} <time className="dashboard-clock" dateTime={now.toISOString()}><NumberRoller value={now.getHours() * 60 + now.getMinutes()} format={formatClockValue} ariaLabel={now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })} /></time></h1>
-            <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
-          </div>
+          <PageHeading page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />
           {pendingRequestIds.size > 0 && (
             <div className="page-header-actions flex items-center gap-2">
               <Badge aria-live="polite" variant="warning">正在处理数据…</Badge>
@@ -397,32 +434,39 @@ function AppInner() {
           )}
         </header>
 
+        {loadFailure?.page === page && (
+          <div role="alert">{loadFailure.message} <Button variant="outline" onClick={refresh}>重新加载</Button></div>
+        )}
         {page !== 'settings' && (
           <div className={`dashboard-scroll min-h-0 flex-1 ${page === 'daily-tweets' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-            {page === 'dashboard-v2' && dashboard && <DashboardPage dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
-            {page === 'x-overview' && dashboard && <XOverviewPage dashboard={dashboard} candidateEvent={candidateEvent} candidatePlan={candidatePlan} />}
-            {page === 'daily-tweets' && <DailyTweetsPage modelSettings={modelSettings} onNavigate={(target) => { if (target === 'settings') setSettingsSection('model'); navigate(target); }} onDirtyChange={setDailyTweetsDirty} />}
-            {page === 'expiring' && <ExpiringItemsPage focusId={navigationTarget?.page === 'expiring' ? navigationTarget.entityId : null} />}
-            {page === 'overseas' && <OverseasPage />}
-            {page === 'tasks' && <TaskPage focusId={navigationTarget?.page === 'tasks' ? navigationTarget.entityId : null} />}
-            {page === 'library' && <LibraryPage topics={topics} filters={filters} setFilters={setFilters} packs={packs} filteredPacks={filteredPacks} candidateArchive={archiveCandidateCopy} candidateEvent={candidateEvent} candidatePlan={candidatePlan} focusId={navigationTarget?.page === 'library' ? navigationTarget.entityId : null} />}
-            {page === 'archive' && <ContentArchivePage entries={contentArchive} onPerformance={setArchivePerformance} />}
-            {page === 'materials' && <MaterialsPage materials={materials} materialInput={materialInput} setMaterialInput={setMaterialInput} addMaterial={addMaterial} />}
-            {page === 'replies' && <RepliesPage replies={replies} />}
-            {page === 'ai-overview' && <AIDashboardPage modelSettings={modelSettings} onNavigate={navigate} />}
-            {page === 'ai-prompts' && <PromptPage />}
-            {page === 'ai-skills' && <SkillsPage />}
-            {page === 'style' && style && <StylePage style={style} withFeedback={withFeedback} refresh={refresh} />}
-            {page === 'analytics-v2' && <AnalyticsPage packs={packs} tasks={dashboard?.tasks || []} expiringItems={dashboard?.expiringItems || []} />}
+            <LoadBoundary key={page}>
+              <Suspense fallback={<div data-route-loading role="status">正在加载…</div>}>
+                {page === 'dashboard-v2' && dashboard && <DashboardPage dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
+                {page === 'x-overview' && dashboard && <XOverviewPage dashboard={dashboard} candidateEvent={candidateEvent} candidatePlan={candidatePlan} />}
+                {page === 'daily-tweets' && <DailyTweetsPage modelSettings={modelSettings} onNavigate={(target) => { if (target === 'settings') setSettingsSection('model'); navigate(target); }} onDirtyChange={setDailyTweetsDirty} />}
+                {page === 'expiring' && <ExpiringItemsPage focusId={navigationTarget?.page === 'expiring' ? navigationTarget.entityId : null} />}
+                {page === 'overseas' && <OverseasPage />}
+                {page === 'tasks' && <TaskPage focusId={navigationTarget?.page === 'tasks' ? navigationTarget.entityId : null} />}
+                {page === 'library' && <LibraryPage topics={topics} filters={filters} setFilters={setFilters} packs={packs} filteredPacks={filteredPacks} candidateArchive={archiveCandidateCopy} candidateEvent={candidateEvent} candidatePlan={candidatePlan} focusId={navigationTarget?.page === 'library' ? navigationTarget.entityId : null} />}
+                {page === 'archive' && <ContentArchivePage entries={contentArchive} onPerformance={setArchivePerformance} />}
+                {page === 'materials' && <MaterialsPage materials={materials} materialInput={materialInput} setMaterialInput={setMaterialInput} addMaterial={addMaterial} />}
+                {page === 'replies' && <RepliesPage replies={replies} />}
+                {page === 'ai-overview' && <AIDashboardPage modelSettings={modelSettings} onNavigate={navigate} />}
+                {page === 'ai-prompts' && <PromptPage />}
+                {page === 'ai-skills' && <SkillsPage />}
+                {page === 'style' && style && <StylePage style={style} withFeedback={withFeedback} refresh={refresh} />}
+                {page === 'analytics-v2' && <AnalyticsPage packs={packs} tasks={dashboard?.tasks || []} expiringItems={dashboard?.expiringItems || []} />}
 
-            {page === 'stock-entry-plans' && <StockEntryPlansPage />}
-            {page === 'stock-market' && <StockMarketPage />}
-            {page === 'stock-positions' && <StockPositionsPage />}
-            {page === 'stock-events' && <StockEventsPage />}
-            {page === 'stock-research' && <StockResearchPage positions={stockPositions} />}
-            {page === 'menstrual-cycle' && <MenstrualCyclePage />}
-            {page === 'kindle' && <KindlePage />}
-            {page === 'programming-records' && <ProgrammingRecordsPage />}
+                {page === 'stock-entry-plans' && <StockEntryPlansPage />}
+                {page === 'stock-market' && <StockMarketPage />}
+                {page === 'stock-positions' && <StockPositionsPage />}
+                {page === 'stock-events' && <StockEventsPage />}
+                {page === 'stock-research' && <StockResearchPage positions={stockPositions} />}
+                {page === 'menstrual-cycle' && <MenstrualCyclePage />}
+                {page === 'kindle' && <KindlePage />}
+                {page === 'programming-records' && <ProgrammingRecordsPage />}
+              </Suspense>
+            </LoadBoundary>
           </div>
         )}
         {page === 'settings' && (
@@ -630,8 +674,8 @@ function allowDragOver(event) {
 function NavigationOrderControls({ label, canMoveUp, canMoveDown, onMoveUp, onMoveDown }) {
   return (
     <div className="navigation-order-controls" aria-label={label} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="上移" title="上移" disabled={!canMoveUp} onClick={onMoveUp}><LucideIcons.ChevronUp className="size-4" /></Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="下移" title="下移" disabled={!canMoveDown} onClick={onMoveDown}><LucideIcons.ChevronDown className="size-4" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="上移" title="上移" disabled={!canMoveUp} onClick={onMoveUp}><MoveUp className="size-4" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="下移" title="下移" disabled={!canMoveDown} onClick={onMoveDown}><MoveDown className="size-4" /></Button>
     </div>
   );
 }
@@ -646,7 +690,7 @@ function NavigationMenuItemEditor({ item, groupId, groupIndex, itemIndex, itemCo
       onDragOver={allowDragOver}
       onDrop={() => dropItem(groupIndex, itemIndex)}
     >
-      <Button type="button" variant="ghost" size="icon-sm" className="drag-handle item-drag-handle" draggable aria-label={`拖动菜单项：${item.label}`} onDragStart={(event) => { setDragTransfer(event, item.key); startDrag({ type: 'item', groupId, itemKey: item.key }); }} onDragEnd={clearDrag} title="拖动排序"><LucideIcons.GripVertical className="size-4" /></Button>
+      <Button type="button" variant="ghost" size="icon-sm" className="drag-handle item-drag-handle" draggable aria-label={`拖动菜单项：${item.label}`} onDragStart={(event) => { setDragTransfer(event, item.key); startDrag({ type: 'item', groupId, itemKey: item.key }); }} onDragEnd={clearDrag} title="拖动排序"><GripVertical className="size-4" /></Button>
       <span className="item-icon-preview"><Icon className="size-5" /></span>
       <div className="menu-item-label-field">
         <span className="menu-item-route">{item.key}</span>
@@ -664,7 +708,7 @@ function NavigationGroupEditor({ group, groupIndex, groupCount, dragged, open, o
   return (
     <details className={`navigation-group ${isDragging ? 'is-dragging' : ''}`} inert={isDragging} open={open} onToggle={(event) => onToggle(event.currentTarget.open)} onDragOver={allowDragOver} onDrop={() => dropGroup(groupIndex)}>
       <summary className="navigation-group-summary">
-        <Button type="button" variant="ghost" size="icon-sm" className="drag-handle" draggable aria-label={`拖动分组：${group.label || '无标题分组'}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); moveGroupByKeyboard(event, groupIndex); }} onDragStart={(event) => { setDragTransfer(event, group.id); startDrag({ type: 'group', groupId: group.id }); }} onDragEnd={clearDrag} title="拖动排序"><LucideIcons.GripVertical className="size-4" /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" className="drag-handle" draggable aria-label={`拖动分组：${group.label || '无标题分组'}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); moveGroupByKeyboard(event, groupIndex); }} onDragStart={(event) => { setDragTransfer(event, group.id); startDrag({ type: 'group', groupId: group.id }); }} onDragEnd={clearDrag} title="拖动排序"><GripVertical className="size-4" /></Button>
         <span className="group-summary-icon">{createElement(menuIconOptions[group.iconName] || LayoutGrid, { className: 'size-4' })}</span>
         <span className="min-w-0 flex-1 truncate">{group.label || '无标题分组'}</span>
         <span className="text-xs text-foreground-muted">{group.items.length} 项</span>
@@ -700,7 +744,7 @@ function StandaloneMenuEditor({ group, groupIndex, groupCount, dragged, open, on
   return (
     <details className={`navigation-group navigation-standalone ${isDragging ? 'is-dragging' : ''}`} inert={isDragging} open={open} onToggle={(event) => onToggle(event.currentTarget.open)} onDragOver={allowDragOver} onDrop={() => dropGroup(groupIndex)}>
       <summary className="navigation-standalone-summary">
-        <Button type="button" variant="ghost" size="icon-sm" className="drag-handle" draggable aria-label={`拖动菜单：${item.label}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); moveGroupByKeyboard(event, groupIndex); }} onDragStart={(event) => { setDragTransfer(event, group.id); startDrag({ type: 'group', groupId: group.id }); }} onDragEnd={clearDrag} title="拖动排序"><LucideIcons.GripVertical className="size-4" /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" className="drag-handle" draggable aria-label={`拖动菜单：${item.label}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); moveGroupByKeyboard(event, groupIndex); }} onDragStart={(event) => { setDragTransfer(event, group.id); startDrag({ type: 'group', groupId: group.id }); }} onDragEnd={clearDrag} title="拖动排序"><GripVertical className="size-4" /></Button>
         <span className="group-summary-icon"><Icon className="size-4" /></span>
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
         <span className="text-xs text-foreground-muted">独立菜单</span>
@@ -749,13 +793,13 @@ function IconPicker({ value, onChange, label }) {
   useEffect(() => {
     if (!open || catalogLoaded) return undefined;
     let cancelled = false;
-    Promise.resolve(LucideIcons).then((module) => {
+    import('lucide-react').then((module) => {
       if (cancelled) return;
       const completeCatalog = Object.entries(module).filter(([name, Icon]) => !name.endsWith('Icon') && typeof Icon === 'function');
       Object.assign(menuIconOptions, Object.fromEntries(completeCatalog));
       setIconCatalog(completeCatalog);
       setCatalogLoaded(true);
-    });
+    }).catch(() => { if (!cancelled) setCatalogLoaded(false); });
     return () => { cancelled = true; };
   }, [open, catalogLoaded]);
   useEffect(() => { if (open) requestAnimationFrame(() => searchRef.current?.focus()); }, [open]);

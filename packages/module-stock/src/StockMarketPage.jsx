@@ -175,6 +175,9 @@ function StockMarketPage() {
       setLastUpdated(data.updatedAt || null);
       setTriggeredAlerts(data.alerts?.triggered || []);
       setDeliveryErrors(data.alerts?.deliveryErrors || []);
+    } catch (error) {
+      // The shared API handler already displays the request error. Keep the last quotes.
+      if (!error?.isApiError) throw error;
     } finally {
       setLoading(false);
     }

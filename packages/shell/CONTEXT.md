@@ -51,3 +51,9 @@ _Avoid_: 自动落库, 抓取即保存
 **重复地址**:
 A normalized URL that already has a saved programming record; adding it reports the existing record instead of silently creating or overwriting another one.
 _Avoid_: 自动覆盖, 静默重复
+
+## 页面加载
+
+在 `src/App.jsx` 中按页面动态导入组件。只有由外壳提供的数据才需要登记到 `src/pageData.js`。页面自己获取的数据无需重复登记。新增图表类型时在 core 的 ChartCanvas.jsx 中注册对应 ECharts 模块。
+
+构建后用冷启动比较首页全部脚本字节，包括共享依赖。分别检查有图表和无图表的状态。首页外壳只请求 dashboard 和 stock-positions。HTML 和 API 不缓存，带内容哈希的静态脚本与样式允许浏览器私有缓存。

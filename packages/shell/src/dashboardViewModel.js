@@ -93,3 +93,14 @@ export function dashboardViewModel(dashboard) {
     stockHistory: dashboard.stockHistory || { available: false, points: [] },
   };
 }
+
+// A partial event feed must not move the selection to its first entry.
+export function calendarWeek(days, cursor) {
+  const monday = new Date(calendarDateKey(cursor) + 'T12:00:00Z');
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const byDate = new Map(days.map(day => [day.date, day]));
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(monday.getTime() + offset * 86400000).toISOString().slice(0, 10);
+    return byDate.get(date) ?? { date };
+  });
+}

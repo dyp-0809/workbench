@@ -1,0 +1,52 @@
+:root[data-theme], [data-swatch] {
+  --canvas: rgb(245 248 248);
+  --surface: white;
+  --ink: rgb(22 46 51);
+  --quiet: rgb(84 105 112);
+  --line: rgb(225 233 233);
+  --brand: rgb(8 116 106);
+  --tint: rgb(225 243 238);
+  --on-brand: white;
+  --landscape: url('./landscape.svg');
+  --scene-filter: none;
+}
+:root.dark[data-theme], .dark [data-swatch] {
+  --canvas: rgb(17 30 35);
+  --surface: rgb(25 43 49);
+  --ink: rgb(237 248 247);
+  --quiet: rgb(176 197 199);
+  --line: rgb(51 73 78);
+  --brand: rgb(134 227 206);
+  --tint: rgb(37 71 64);
+  --on-brand: rgb(16 48 47);
+  --scene-filter: brightness(.31) saturate(.75);
+}
+:root[data-theme] {
+  --background: var(--canvas);
+  --card: var(--surface);
+  --popover: var(--surface);
+  --foreground: var(--ink);
+  --foreground-intense: var(--ink);
+  --foreground-strong: var(--ink);
+  --card-foreground: var(--ink);
+  --popover-foreground: var(--ink);
+  --foreground-muted: var(--quiet);
+  --muted-foreground: var(--quiet);
+  --border: var(--line);
+  --border-muted: var(--line);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --primary-subtle: var(--tint);
+  --primary-soft: color-mix(in srgb, var(--brand) 18%, transparent);
+  --primary-muted: color-mix(in srgb, var(--brand) 70%, var(--surface));
+  --primary-strong: color-mix(in srgb, var(--brand) 84%, var(--ink));
+  --focus-ring-primary: var(--brand);
+  --ring: var(--brand);
+  --background-muted: var(--canvas);
+  --accent: var(--tint);
+  --accent-foreground: var(--brand);
+  --font-ui: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+:root[data-theme] { --positiveTrack: rgb(220 252 231); --negativeTrack: rgb(254 226 226); }
+:root.dark[data-theme] { --positiveTrack: rgb(23 84 65); --negativeTrack: rgb(98 48 57); }
+:root { --panel-radius: 1.125rem; }

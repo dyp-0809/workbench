@@ -1,0 +1,19 @@
+:root[data-theme="mountain"], [data-swatch="mountain"] {
+  --canvas: rgb(242 245 250);
+  --ink: rgb(24 41 68);
+  --brand: rgb(53 89 170);
+  --tint: rgb(229 237 255);
+  --line: rgb(221 229 241);
+  --scene-filter: hue-rotate(49deg);
+}
+:root.dark[data-theme="mountain"], .dark [data-swatch="mountain"] {
+  --canvas: rgb(16 24 39);
+  --surface: rgb(25 37 57);
+  --ink: rgb(239 245 255);
+  --quiet: rgb(184 199 227);
+  --brand: rgb(165 200 255);
+  --on-brand: rgb(18 33 58);
+  --tint: rgb(37 61 97);
+  --line: rgb(53 69 93);
+  --scene-filter: hue-rotate(49deg) brightness(.31);
+}

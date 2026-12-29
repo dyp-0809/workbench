@@ -390,7 +390,7 @@ function StockPositionsPage({ command }) {
       <AnimatePresence initial={false} mode="wait">
         <motion.div
           key={market}
-          className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)_22rem] items-start gap-4"
+          className="mt-4 grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] items-start gap-4"
           initial={reduceMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           exit={reduceMotion ? undefined : { opacity: 0, y: -2, filter: 'blur(1px)' }}
@@ -531,7 +531,7 @@ function StockPositionsPage({ command }) {
           <DialogBody>
             {overviewPanel === 'pnl' && <StockStatsPage positions={marketPositions} soldPositions={marketSoldPositions} loading={false} />}
             {overviewPanel === 'assets' && (
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)] items-center gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)] items-center gap-6">
                 <Chart option={chartOption} height={260} />
                 <div className="flex min-w-0 flex-col gap-5">
                   <Field>

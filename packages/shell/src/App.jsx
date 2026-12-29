@@ -1,11 +1,14 @@
+import { Toolbar } from './appearance/Toolbar.jsx';
 import MoveUp from 'lucide-react/dist/esm/icons/chevron-up.mjs';
 import MoveDown from 'lucide-react/dist/esm/icons/chevron-down.mjs';
 import GripVertical from 'lucide-react/dist/esm/icons/grip-vertical.mjs';
 import { createElement, lazy, Suspense, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import { AppearanceProvider, useAppearance, useChartColors } from './appearance/Appearance.jsx';
+import { NavigationFrame } from './appearance/NavigationFrame.jsx';
 import { useToastManager, ToastProvider, Toaster } from '@appica/ui-react/toast';
-import { dashboardViewModel, localDateKey, calendarDateKey, sortUpcomingItems, promptIdentity, promptIndexForId } from './dashboardViewModel.js';
+import { dashboardViewModel, calendarWeek, localDateKey, calendarDateKey, sortUpcomingItems, promptIdentity, promptIndexForId } from './dashboardViewModel.js';
 
 // shadcn/ui local primitives
 import { Button } from '@appica/ui-react/button';
@@ -107,26 +110,22 @@ function PageHeading({ page, dashboard, pageTitle, settingsSection, name }) {
     timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
     return () => window.clearTimeout(timer);
   }, []);
-  const lunarToday = page === 'dashboard-v2' ? dashboard?.calendar?.days?.find((day) => day.date === localDateKey(now))?.lunarLabel : null;
+  const lunarToday = page === 'dashboard-v2' ? dashboard?.calendar?.days?.find((day) => day.date === calendarDateKey(now))?.lunarLabel : null;
   const greeting = now.getHours() < 12 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好';
   const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
-  const headerTitle = page === 'dashboard-v2' ? `${greeting}，${name ? name + ' · ' : ''}${todayLabel}` : pageTitle;
+  const headerTitle = page === 'dashboard-v2' ? (name ? `${greeting}，${name}` : greeting) : pageTitle;
   return (
     <div>
+      {page === 'dashboard-v2' && <div className="today-label">{todayLabel}</div>}
       <h1>{headerTitle} <time className="dashboard-clock" dateTime={now.toISOString()}><NumberRoller value={now.getHours() * 60 + now.getMinutes()} format={formatClockValue} ariaLabel={now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })} /></time></h1>
-      <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'ai-assistant' ? '选择本地材料，检查内容后再发送。' : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
+      <p className="text-foreground-muted">{page === 'dashboard-v2' ? `${dashboard ? '还有 ' + dashboard.tasks.filter(task => task.status !== 'completed').length + ' 项待办' : '正在读取今日安排'}${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'ai-assistant' ? '选择本地材料，检查内容后再发送。' : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
     </div>
   );
 }
 
 function AppInner() {
-  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('x-assistant-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  useEffect(() => {
-    localStorage.setItem('x-assistant-theme', themeMode);
-    document.documentElement.classList.toggle('dark', themeMode === 'dark');
-    document.documentElement.classList.toggle('light', themeMode === 'light');
-    document.documentElement.style.colorScheme = themeMode;
-  }, [themeMode]);
+  const { setThemeMode, openAppearance } = useAppearance();
+  const [menuOpen, setMenuOpen] = useState(false);
   const toast = useToastManager();
   const [preferences, setPreferences] = useState(readPreferences);
   const [assistantDraft, setAssistantDraft] = useState(() => ({ mode: preferences.mode, text: '', result: '' }));
@@ -253,6 +252,7 @@ function AppInner() {
     if (page === 'daily-tweets' && resolvedPage !== page && dailyTweetsDirty && !window.confirm('提示词有未保存修改，确定离开每日推文吗？')) return;
     if (resolvedPage === 'library' && entityId) setFilters({ topic: '', language: '', status: '' });
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    setMenuOpen(false);
     setPage(resolvedPage);
     if (command?.section) setSettingsSection(command.section);
     setNavigationTarget(entityId || command?.create ? {
@@ -344,6 +344,7 @@ function AppInner() {
 
   return (
     <div className="workspace flex">
+      <NavigationFrame open={menuOpen} setOpen={setMenuOpen}>
       <aside className="workspace-sider shrink-0">
         <div className="brand">
           <span className="brand-logo"><Bolt /></span>
@@ -399,21 +400,11 @@ function AppInner() {
           <Badge variant="success">本地服务已连接</Badge>
         </div>
       </aside>
+      </NavigationFrame>
       <main className="relative min-w-0 flex-1 flex flex-col px-14 py-11">
-        <div className="page-theme-toggle flex items-center gap-3">
-          <Button size="sm" variant="outline" aria-label="全局搜索" aria-keyshortcuts="Meta+K Control+K" onClick={() => setSearchOpen(true)}>
-            搜索 <kbd className="text-xs text-foreground-muted">⌘ K</kbd>
-          </Button>
-          <label className="flex items-center gap-2 text-sm" title="切换明暗主题">
-            <Switch aria-label="切换明暗主题" checked={themeMode === 'dark'} onCheckedChange={(checked) => setThemeMode(checked ? 'dark' : 'light')} />
-            <span>{themeMode === 'dark' ? '暗' : '明'}</span>
-          </label>
-          <Button variant="outline" size="icon-sm" aria-label="备份" title="备份" onClick={() => setBackupOpen(true)}>
-            <Archive aria-hidden="true" />
-          </Button>
-        </div>
-        <header className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
-          <PageHeading name={preferences.name} page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />
+        <Toolbar onMenu={() => setMenuOpen(true)} pageTitle={pageTitle} onSearch={() => setSearchOpen(true)} onBackup={() => setBackupOpen(true)} />
+        <header hidden={page === 'dashboard-v2' && !pendingRequestIds.size} className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
+          {page !== 'dashboard-v2' && <PageHeading name={preferences.name} page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />}
           {pendingRequestIds.size > 0 && (
             <div className="page-header-actions flex items-center gap-2">
               <Badge aria-live="polite" variant="warning">正在处理数据…</Badge>
@@ -426,9 +417,15 @@ function AppInner() {
         )}
         {page !== 'settings' && (
           <div className={`dashboard-scroll min-h-0 flex-1 ${page === 'daily-tweets' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+            {page === 'dashboard-v2' && <div className="home-banner">
+              <PageHeading name={preferences.name} page={page} dashboard={dashboard} />
+            </div>}
             <LoadBoundary key={page}>
               <Suspense fallback={<div data-route-loading role="status">正在加载…</div>}>
-                {page === 'dashboard-v2' && dashboard && <DashboardPage dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
+                {page === 'dashboard-v2' && dashboard && <DashboardPage onAssistant={mode => {
+                  if (mode) setAssistantDraft(current => ({ ...current, mode }));
+                  navigate('ai-assistant');
+                }} dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
                 {ActivePage && ready && <ActivePage {...pageProps[page]} />}
               </Suspense>
             </LoadBoundary>
@@ -453,6 +450,7 @@ function AppInner() {
             <div className="col-span-24 min-w-0 lg:col-span-20 overflow-y-auto">
               {settingsSection === 'preferences' && <LoadBoundary>
                 <Suspense fallback={<div role="status">正在加载偏好…</div>}>
+                  <Button variant="outline" onClick={openAppearance}>调整外观与布局</Button>
                   <PreferencesPage groups={navigationGroups} preferences={preferences} apply={applyPreferences} />
                 </Suspense>
               </LoadBoundary>}
@@ -956,7 +954,7 @@ function NavigationSettingsPage({ groups, onChange }) {
 function App() {
   return (
     <ToastProvider>
-      <AppInner />
+      <AppearanceProvider><AppInner /></AppearanceProvider>
       <Toaster />
     </ToastProvider>
   );
@@ -986,12 +984,9 @@ const AnimatedPromptTitle = memo(function AnimatedPromptTitle({ title }) {
   return <TextAnimate className="dashboard-prompt-title" effect="rise" by="word" progress={progress} autoPlay={false} duration={0.45}>{title}</TextAnimate>;
 });
 
-function DashboardWeekStrip({ days, selectedDate, onSelect }) {
-  const requestedKey = selectedDate ? localDateKey(selectedDate) : null;
-  const selectedKey = days.some((day) => day.date === requestedKey) ? requestedKey : days[0]?.date;
-  const selectedIndex = Math.max(0, days.findIndex((day) => day.date === selectedKey));
-  const start = Math.floor(selectedIndex / 7) * 7;
-  const week = days.slice(start, start + 7);
+function DashboardWeekStrip({ days, selectedDate, cursor, onSelect }) {
+  const selectedKey = calendarDateKey(selectedDate);
+  const week = calendarWeek(days, cursor);
   return <div className="dashboard-week-strip" aria-label="本周日期">
     {week.map((day) => {
       const date = new Date(`${day.date}T12:00:00`);
@@ -1030,13 +1025,13 @@ function DashboardCalendar({ days, selectedDate, onSelect }) {
       </div>
       <div className="dashboard-calendar-nav"><Button size="sm" variant="ghost" aria-label="上一个时间段" onClick={() => moveCursor(-1)}>‹</Button><strong>{mode === 'year' ? `${cursor.getFullYear()} 年` : mode === 'month' ? monthLabel : `${monthLabel} · 第 ${Math.ceil(cursor.getDate() / 7)} 周`}</strong><Button size="sm" variant="ghost" aria-label="下一个时间段" onClick={() => moveCursor(1)}>›</Button></div>
     </div>
-    {mode === 'week' && <DashboardWeekStrip days={days} selectedDate={selectedDate} onSelect={(date) => { setCursor(date); onSelect(date); }} />}
+    {mode === 'week' && <DashboardWeekStrip cursor={cursor} days={days} selectedDate={selectedDate} onSelect={(date) => { setCursor(date); onSelect(date); }} />}
     {mode === 'month' && <div className="dashboard-month-grid" role="grid" aria-label={monthLabel}>{['日', '一', '二', '三', '四', '五', '六'].map((label) => <span key={label} className="dashboard-month-weekday">{label}</span>)}{monthDays.map((date) => { const key = calendarDateKey(date); const outside = date.getMonth() !== cursor.getMonth(); const active = key === calendarDateKey(selectedDate); return <Button key={key} size="sm" variant={active ? 'primary' : 'ghost'} className={`dashboard-month-day ${outside ? 'is-outside' : ''}`} aria-pressed={active} onClick={() => { setCursor(date); onSelect(date); }}>{date.getDate()}{eventDates.has(key) && <i aria-label="有安排" />}</Button>; })}</div>}
     {mode === 'year' && <div className="dashboard-year-grid">{yearMonths.map((date) => { const month = date.getMonth(); const prefix = `${date.getFullYear()}-${String(month + 1).padStart(2, '0')}`; const count = [...eventDates].filter((key) => key.startsWith(prefix)).length; return <Button key={prefix} variant="ghost" className="dashboard-year-month" onClick={() => { setCursor(date); setMode('month'); }}><strong>{date.getMonth() + 1} 月</strong><span>{count ? `${count} 天有安排` : '暂无安排'}</span></Button>; })}</div>}
   </div>;
 }
 
-function DashboardPage({ dashboard, stockPositions = [], onRefresh, onNavigate, onTaskToggle }) {
+function DashboardPage({ onAssistant, dashboard, stockPositions = [], onRefresh, onNavigate, onTaskToggle }) {
   const view = dashboardViewModel(dashboard);
   const promptIds = useMemo(() => view.promptList.map((prompt, index) => promptIdentity(prompt, index)), [view.promptList]);
   const promptKey = promptIds.join('|');
@@ -1073,37 +1068,45 @@ function DashboardPage({ dashboard, stockPositions = [], onRefresh, onNavigate, 
   }, { value: 0, cost: 0, pnl: 0 });
   const stockPnlRatio = stockSummary.cost ? (stockSummary.pnl / stockSummary.cost) * 100 : null;
   const stockPnl = stockSummary.pnl;
+  const colors = useChartColors();
   const stockChartOption = useMemo(() => ({
     animation: false,
     series: [{
       type: 'gauge', min: -100, max: 100, startAngle: 210, endAngle: -30, center: ['50%', '58%'], radius: '92%',
-      pointer: { show: true, length: '62%', width: 5, itemStyle: { color: stockPnl >= 0 ? '#16a34a' : '#dc2626' } },
-      progress: { show: true, width: 12, itemStyle: { color: stockPnl >= 0 ? '#16a34a' : '#dc2626' } },
-      axisLine: { lineStyle: { width: 12, color: [[0.5, '#fee2e2'], [1, '#dcfce7']] } },
-      axisTick: { distance: -17, splitNumber: 2, lineStyle: { color: '#94a3b8', width: 1 } },
-      splitLine: { distance: -17, length: 7, lineStyle: { color: '#64748b', width: 2 } },
-      axisLabel: { distance: -30, color: '#64748b', fontSize: 10, formatter: (value) => value === -100 ? '亏损' : value === 100 ? '盈利' : '' },
-      detail: { offsetCenter: [0, '24%'], valueAnimation: false, color: stockPnl >= 0 ? '#16a34a' : '#dc2626', fontSize: 22, fontWeight: 700, formatter: (value) => `${value >= 0 ? '+' : ''}${Number(value).toFixed(2)}%` },
+      pointer: { show: true, length: '62%', width: 5, itemStyle: { color: stockPnl >= 0 ? colors.profit : colors.loss } },
+      progress: { show: true, width: 12, itemStyle: { color: stockPnl >= 0 ? colors.profit : colors.loss } },
+      axisLine: { lineStyle: { width: 12, color: [[0.5, colors.negativeTrack], [1, colors.positiveTrack]] } },
+      axisTick: { distance: -17, splitNumber: 2, lineStyle: { color: colors.quiet, width: 1 } },
+      splitLine: { distance: -17, length: 7, lineStyle: { color: colors.quiet, width: 2 } },
+      axisLabel: { distance: -30, color: colors.quiet, fontSize: 10, formatter: (value) => value === -100 ? '亏损' : value === 100 ? '盈利' : '' },
+      detail: { offsetCenter: [0, '24%'], valueAnimation: false, color: stockPnl >= 0 ? colors.profit : colors.loss, fontSize: 22, fontWeight: 700, formatter: (value) => `${value >= 0 ? '+' : ''}${Number(value).toFixed(2)}%` },
       data: [{ value: Math.max(-100, Math.min(100, stockPnlRatio || 0)) }]
     }]
-  }), [stockPnl, stockPnlRatio]);
+  }), [stockPnl, stockPnlRatio, colors]);
   const menstrualChartOption = useMemo(() => {
     const cycles = menstrualCycles.slice().filter((cycle) => cycle.endDate).sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(-8);
-    return { animation: false, grid: { top: 12, right: 18, bottom: 28, left: 44 }, tooltip: { trigger: 'axis', formatter: (items) => { const item = items[0]; return `${item?.axisValue || ''}<br/>经期开始：当月第 ${item?.value || 0} 天`; } }, xAxis: { type: 'category', data: cycles.map((cycle) => cycle.startDate.slice(0, 7)), axisLabel: { color: '#64748b' }, axisLine: { lineStyle: { color: '#cbd5e1' } } }, yAxis: { type: 'value', min: 1, max: 31, interval: 5, axisLabel: { color: '#64748b', formatter: (value) => `${value}日` }, splitLine: { lineStyle: { color: '#e2e8f0' } } }, series: [{ name: '经期开始日', type: 'line', smooth: false, symbol: 'circle', symbolSize: 9, data: cycles.map((cycle) => Number(cycle.startDate.slice(-2))), lineStyle: { width: 3, color: '#6366f1' }, itemStyle: { color: '#6366f1' }, areaStyle: { color: 'rgba(99, 102, 241, .12)' } }] };
-  }, [menstrualCycles]);
+    return { animation: false, grid: { top: 12, right: 18, bottom: 28, left: 44 }, tooltip: { trigger: 'axis', formatter: (items) => { const item = items[0]; return `${item?.axisValue || ''}<br/>经期开始：当月第 ${item?.value || 0} 天`; } }, xAxis: { type: 'category', data: cycles.map((cycle) => cycle.startDate.slice(0, 7)), axisLabel: { color: colors.quiet }, axisLine: { lineStyle: { color: colors.line } } }, yAxis: { type: 'value', min: 1, max: 31, interval: 5, axisLabel: { color: colors.quiet, formatter: (value) => `${value}日` }, splitLine: { lineStyle: { color: colors.line } } }, series: [{ name: '经期开始日', type: 'line', smooth: false, symbol: 'circle', symbolSize: 9, data: cycles.map((cycle) => Number(cycle.startDate.slice(-2))), lineStyle: { width: 3, color: colors.brand }, itemStyle: { color: colors.brand }, areaStyle: { color: colors.brand, opacity: .12 } }] };
+  }, [menstrualCycles, colors]);
   const calendarEvents = view.calendarDays.filter((day) => day.hasEvents).map((day) => new Date(`${day.date}T12:00:00`));
   return <div className="dashboard-home">
     <div className="dashboard-layout">
-      <div className="dashboard-layout-row dashboard-layout-row-prompt">
-        <SectionCard title="智能提示" className="dashboard-prompt-panel"><div className="dashboard-smart-prompt"><span className="dashboard-prompt-icon">✦</span>{view.promptFailed ? <div><strong>个性化提示暂时不可用</strong><p>请稍后重试，或检查数据服务连接。</p><Button size="sm" variant="outline" onClick={onRefresh}>重试</Button></div> : activePrompt ? <div className="dashboard-prompt-content" key={activePromptId}><AnimatedPromptTitle title={activePrompt.title} /><p>{activePrompt.reason}</p><div className="flex flex-wrap items-center gap-2"><Badge size="sm" variant="info">{activePrompt.source?.label || ({ tasks: '待办', expiring: '到期提醒', calendar: '日历', menstrual: '经期', stocks: '股票', content: '内容', specialDays: '特殊日子' }[activePrompt.kind] || activePrompt.kind)}</Badge><Button size="sm" variant="outline" onClick={() => onNavigate(activePrompt.action?.page, activePrompt.action?.entityId)}>{activePrompt.action?.label || '去处理'}</Button></div></div> : view.hasAvailableSource ? <p>今天没有需要优先处理的事项。</p> : <p>个性化提示尚未设置，请先配置数据来源。</p>}</div>{view.promptList.length > 1 && <div className="dashboard-prompt-controls"><Button size="sm" variant="ghost" disabled={activePromptIndex === 0} aria-label="上一条提示" onClick={() => setPromptAt(activePromptIndex - 1)}>上一条</Button><span aria-live="polite">{activePromptIndex + 1} / {view.promptList.length}</span><Button size="sm" variant="ghost" disabled={activePromptIndex === view.promptList.length - 1} aria-label="下一条提示" onClick={() => setPromptAt(activePromptIndex + 1)}>下一条</Button></div>}<details className="dashboard-data-status"><summary>数据状态</summary><div className="dashboard-data-status-list">{view.sourceEntries.map((source) => <div key={source.key}><span>{source.label}</span><span className="text-foreground-muted">{source.key === 'menstrual' && !source.configured ? '经期提醒未启用' : source.status === 'error' || source.status === 'unavailable' ? '暂不可用' : !source.configured ? '尚未设置' : source.available ? '可用' : '暂无数据'}</span></div>)}</div></details><div className="dashboard-status-row">{[['逾期', view.overdueItems.length, 'error'], ['今日到期', view.todayItems.length, 'warning'], ['待办', view.openTasks.length, 'info'], ['待处理候选', view.pendingCandidates, 'primary']].map(([label, value, variant]) => <span key={label} className={`dashboard-status-item is-${variant}`}><b><NumberRoller value={value} /></b><span>{label}</span></span>)}</div></SectionCard>
-        <SectionCard title="日历" className="dashboard-calendar-panel"><DashboardCalendar days={view.calendarDays} selectedDate={selectedDate} onSelect={setSelectedDate} /></SectionCard>
+      <div className="home-agenda">
+        <SectionCard title={<span className="agenda-title">待办与日程<Button size="sm" onClick={() => onNavigate('tasks', null, { create: true })}>＋ 新增待办</Button></span>}>
+          <DashboardCalendar days={view.calendarDays} selectedDate={selectedDate} onSelect={setSelectedDate} />
+          <div className="agenda-actions"><div className="action-list">{view.actionItems.length ? view.actionItems.slice(0, 8).map((item) => <div key={item.id} className="action-row"><Badge variant={item.variant} size="sm">{item.label}</Badge><div className="action-row-copy"><span className="action-row-title" title={item.title}>{item.title}</span><span className="action-row-source">{item.type === 'task' ? '待办' : '到期提醒'}</span></div>{item.type === 'task' ? <Button size="sm" variant="outline" onClick={() => onTaskToggle(item.taskId, 'completed')}>完成</Button> : <Button size="sm" variant="ghost" onClick={() => onNavigate(item.on)}>查看</Button>}</div>) : <div className="dashboard-empty-action"><Empty description="今天没有需要优先处理的事项" /><Button size="sm" variant="outline" onClick={() => onNavigate('tasks')}>去待办</Button></div>}</div>{view.actionItems.length > 8 && <Button variant="ghost" className="mt-3" onClick={() => onNavigate('tasks')}>查看全部行动</Button>}</div>
+        </SectionCard>
       </div>
-      <div className="dashboard-layout-row dashboard-layout-row-actions">
-        <SectionCard title="现在要处理"><div className="action-list">{view.actionItems.length ? view.actionItems.slice(0, 8).map((item) => <div key={item.id} className="action-row"><Badge variant={item.variant} size="sm">{item.label}</Badge><div className="action-row-copy"><span className="action-row-title" title={item.title}>{item.title}</span><span className="action-row-source">{item.type === 'task' ? '待办' : '到期提醒'}</span></div>{item.type === 'task' ? <Button size="sm" variant="outline" onClick={() => onTaskToggle(item.taskId, 'completed')}>完成</Button> : <Button size="sm" variant="ghost" onClick={() => onNavigate(item.on)}>查看</Button>}</div>) : <div className="dashboard-empty-action"><Empty description="今天没有需要优先处理的事项" /><Button size="sm" variant="outline" onClick={() => onNavigate('tasks')}>去待办</Button></div>}</div>{view.actionItems.length > 8 && <Button variant="ghost" className="mt-3" onClick={() => onNavigate('tasks')}>查看全部行动</Button>}</SectionCard>
+      <div className="home-summary">
+        <SectionCard title="股票盈亏"><div className="stock-summary-line"><div><span className="text-sm text-foreground-muted">当前市值 </span><strong>{stockSummary.value ? <><span className="dashboard-currency-symbol">$</span><NumberRoller value={stockSummary.value} format={(number) => number.toLocaleString('zh-CN', { maximumFractionDigits: 0 })} /></> : '暂无报价'}</strong></div><div><span className="text-sm text-foreground-muted">持仓盈亏 </span><strong className={stockSummary.pnl >= 0 ? 'text-success-emphasis' : 'text-error-emphasis'}>{stockPositions.length && stockSummary.value ? <>{stockSummary.pnl >= 0 ? '+' : '-'}<span className="dashboard-currency-symbol">$</span><NumberRoller value={Math.abs(stockSummary.pnl)} format={(number) => number.toLocaleString('zh-CN', { maximumFractionDigits: 0 })} /></> : '暂无报价'}</strong></div></div>{stockPositions.length && stockSummary.value ? <Chart option={stockChartOption} height={170} /> : <Empty description="暂无可绘制的持仓行情" />}<Button className="mt-3" size="sm" variant="outline" onClick={() => onNavigate('stock-positions')}>查看仓位</Button></SectionCard>
         <SectionCard title="即将到期"><div className="action-list">{upcomingItems.slice(0, 5).map((item) => <div key={item.id} className="action-row"><Badge variant={item.reminderStatus === 'due' ? 'warning' : 'info'} size="sm">{item.reminderStatus === 'due' ? '今日' : '即将'}</Badge><div className="action-row-copy"><span className="action-row-title" title={item.name}>{item.name}</span><span className="action-row-source">{item.dueDate ? localDateKey(item.dueDate) : '未设置日期'}</span></div><Button size="sm" variant="ghost" onClick={() => onNavigate('expiring')}>查看</Button></div>)}{!upcomingItems.length && <Empty description="暂无到期提醒" />}</div></SectionCard>
       </div>
-      <div className="dashboard-layout-row dashboard-layout-row-secondary">
-        <SectionCard title="股票盈亏"><div className="stock-summary-line"><div><span className="text-sm text-foreground-muted">当前市值 </span><strong>{stockSummary.value ? <><span className="dashboard-currency-symbol">$</span><NumberRoller value={stockSummary.value} format={(number) => number.toLocaleString('zh-CN', { maximumFractionDigits: 0 })} /></> : '暂无报价'}</strong></div><div><span className="text-sm text-foreground-muted">持仓盈亏 </span><strong className={stockSummary.pnl >= 0 ? 'text-success-emphasis' : 'text-error-emphasis'}>{stockPositions.length && stockSummary.value ? <>{stockSummary.pnl >= 0 ? '+' : '-'}<span className="dashboard-currency-symbol">$</span><NumberRoller value={Math.abs(stockSummary.pnl)} format={(number) => number.toLocaleString('zh-CN', { maximumFractionDigits: 0 })} /></> : '暂无报价'}</strong></div></div>{stockPositions.length && stockSummary.value ? <Chart option={stockChartOption} height={170} /> : <Empty description="暂无可绘制的持仓行情" />}<Button className="mt-3" size="sm" variant="outline" onClick={() => onNavigate('stock-positions')}>查看仓位</Button></SectionCard>
+      <div className="home-assistant">
+        <strong>AI 助手</strong><span>今天想整理什么？</span>
+        <Button variant="outline" onClick={() => onAssistant('summarize')}>提炼摘要</Button>
+        <Button variant="outline" onClick={() => onAssistant('plan')}>拆解行动</Button>
+        <Button aria-label="打开 AI 助手" onClick={() => onAssistant()}>→</Button>
+      </div>
+        <SectionCard title="智能提示" className="dashboard-prompt-panel"><div className="dashboard-smart-prompt"><span className="dashboard-prompt-icon">✦</span>{view.promptFailed ? <div><strong>个性化提示暂时不可用</strong><p>请稍后重试，或检查数据服务连接。</p><Button size="sm" variant="outline" onClick={onRefresh}>重试</Button></div> : activePrompt ? <div className="dashboard-prompt-content" key={activePromptId}><AnimatedPromptTitle title={activePrompt.title} /><p>{activePrompt.reason}</p><div className="flex flex-wrap items-center gap-2"><Badge size="sm" variant="info">{activePrompt.source?.label || ({ tasks: '待办', expiring: '到期提醒', calendar: '日历', menstrual: '经期', stocks: '股票', content: '内容', specialDays: '特殊日子' }[activePrompt.kind] || activePrompt.kind)}</Badge><Button size="sm" variant="outline" onClick={() => onNavigate(activePrompt.action?.page, activePrompt.action?.entityId)}>{activePrompt.action?.label || '去处理'}</Button></div></div> : view.hasAvailableSource ? <p>今天没有需要优先处理的事项。</p> : <p>个性化提示尚未设置，请先配置数据来源。</p>}</div>{view.promptList.length > 1 && <div className="dashboard-prompt-controls"><Button size="sm" variant="ghost" disabled={activePromptIndex === 0} aria-label="上一条提示" onClick={() => setPromptAt(activePromptIndex - 1)}>上一条</Button><span aria-live="polite">{activePromptIndex + 1} / {view.promptList.length}</span><Button size="sm" variant="ghost" disabled={activePromptIndex === view.promptList.length - 1} aria-label="下一条提示" onClick={() => setPromptAt(activePromptIndex + 1)}>下一条</Button></div>}<details className="dashboard-data-status"><summary>数据状态</summary><div className="dashboard-data-status-list">{view.sourceEntries.map((source) => <div key={source.key}><span>{source.label}</span><span className="text-foreground-muted">{source.key === 'menstrual' && !source.configured ? '经期提醒未启用' : source.status === 'error' || source.status === 'unavailable' ? '暂不可用' : !source.configured ? '尚未设置' : source.available ? '可用' : '暂无数据'}</span></div>)}</div></details><div className="dashboard-status-row">{[['逾期', view.overdueItems.length, 'error'], ['今日到期', view.todayItems.length, 'warning'], ['待办', view.openTasks.length, 'info'], ['待处理候选', view.pendingCandidates, 'primary']].map(([label, value, variant]) => <span key={label} className={`dashboard-status-item is-${variant}`}><b><NumberRoller value={value} /></b><span>{label}</span></span>)}</div></SectionCard>
         <SectionCard title="经期预测">
           <div className="dashboard-menstrual-summary">
             {menstrualPrivacyEnabled && (menstrualCycles.length || menstrualMoodLogs.length || menstrualPrediction) ? (
@@ -1133,7 +1136,6 @@ function DashboardPage({ dashboard, stockPositions = [], onRefresh, onNavigate, 
             )}
           </div>
         </SectionCard>
-      </div>
     </div>
   </div>;
 }

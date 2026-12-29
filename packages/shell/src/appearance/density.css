@@ -1,0 +1,20 @@
+:root {
+  --gutter: 40px;
+  --space: 20px;
+  --inset: 24px;
+  --row-height: 56px;
+  --banner-height: 194px;
+}
+:root[data-density="tight"] {
+  --gutter: 28px;
+  --space: 14px;
+  --inset: 18px;
+  --row-height: 48px;
+  --banner-height: 154px;
+}
+@media (max-width: 1250px) {
+  :root[data-density] { --gutter: 22px; --space: 16px; --inset: 18px; }
+}
+@media (max-width: 840px) {
+  :root[data-density] { --gutter: 14px; --inset: 16px; --banner-height: 160px; }
+}

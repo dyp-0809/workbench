@@ -8,3 +8,21 @@ node_modules
 
 .scratch
 research
+!.env.example
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.db
+*.db-*
+*.key
+*.pem
+*.wbenc
+*.tar.gz
+.pi/loops/
+.pi/tasks/
+.impeccable/review/
+.artifacts/
+*.local.png
+.market-local-check.png
+/packages/shell/dist/
+/packages/shell/.build-*/

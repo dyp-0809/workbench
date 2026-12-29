@@ -1,5 +1,7 @@
 # Personal Workbench
 
+[本机部署、整库备份与迁移](docs/operations.md) · 新装 npm run setup，日常部署 npm run deploy。命令行整库备份包含凭证。
+
 个人工作台（Personal Workbench）是一个本机优先的个人事务总览工具：在同一台 Mac 上查看并管理待办、信用卡还款与 VPN 续费等到期事项、X 创作行动，以及本机数据状态。X 内容创作作为子模块（X Assistant）保留，Chrome 浏览器扩展、GitHub Pages H5 页面和 iOS 快捷指令继续提供服务。
 
 ## 功能
@@ -19,7 +21,7 @@
 ### 编程记录
 
 - 编程记录支持确认式公开采集、GitHub 仓库来源快照、GitHub Stars 预览导入、重叠统计和人工分类；列表可由用户手动标记资料是否已消化，只有用户确认后才写入本地记录。
-- GitHub Personal Access Token、模型 API Key、Finnhub API Key 与 Bark device key 保存于本机 SQLite 凭证表；Stars 导入不会后台同步、定时抓取或把凭证写入加密备份和接口响应。
+- GitHub Personal Access Token、模型 API Key、Finnhub API Key 与 Bark device key 保存于本机 SQLite 凭证表；Stars 导入不会后台同步、定时抓取或把凭证写入网页导出的加密备份和接口响应。
 
 ### 股票
 

@@ -13,7 +13,17 @@
     "test:hub": "node --test tests/local-hub.test.js",
     "build:hub": "vite build --config packages/shell/vite.config.js",
     "sync:extension": "cp packages/h5/idea-engine.js packages/chrome-extension/idea-engine.js",
-    "install:hub": "node local-hub/bin/install-launch-agent.js"
+    "install:hub": "node local-hub/bin/install-launch-agent.js",
+    "backup": "node scripts/ops.js backup",
+    "restore": "node scripts/ops.js restore",
+    "deploy": "node scripts/ops.js deploy",
+    "setup": "node scripts/ops.js setup",
+    "doctor": "node scripts/ops.js doctor",
+    "status": "node scripts/ops.js status",
+    "restart": "node scripts/ops.js restart",
+    "migrate:export": "node scripts/ops.js migrate:export",
+    "migrate:import": "node scripts/ops.js migrate:import",
+    "check": "node scripts/check.js"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -34,6 +34,10 @@ function TaskPage({ focusId = null, command }) {
   const [input, setInput] = useState({ title: '', notes: '', category: '', dueDate: '' });
   const [createOpen, setCreateOpen] = useState(false);
   useEffect(() => {
+    if (command?.draft) {
+      const title = command.draft.trim().split('\n')[0].slice(0, 80);
+      setInput({ title, notes: command.draft, category: '', dueDate: '' });
+    }
     if (command?.create) setCreateOpen(true);
     if (command?.entityId) setStatus(command.status === 'completed' ? 'completed' : 'open');
     if (command?.create) setStatus('open');

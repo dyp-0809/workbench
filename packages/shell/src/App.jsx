@@ -29,78 +29,20 @@ import { LayoutGrid, LayoutDashboard, Book, FileText, Database, Settings, Bolt, 
 // Core 共享能力
 import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQUEST_END_EVENT, API_REQUEST_ERROR_EVENT, formatBytes, Chart, donutOption, Empty, SectionCard, DescriptionList, Metric, NumberRoller, PasswordInput, LoadingButton, LoadBoundary } from '@personal-workbench/core';
 
+import { defaultNavigationGroups, GROUP_KEYS, PAGE_PATHS, pageFromPath, pageLabels, registry } from './moduleRegistry.js';
+import { modes, readPreferences, visibleGroups } from './preferences.js';
 import { loadPageData } from './pageData.js';
 
 const SystemCenter = lazy(() => import('./SystemCenter.jsx'));
 const CommandPalette = lazy(() => import('./CommandPalette.jsx'));
-const TaskPage = lazy(() => import('../../module-tasks/src/TaskPage.jsx').then(m => ({ default: m.TaskPage })));
-const ExpiringItemsPage = lazy(() => import('../../module-expiring/src/ExpiringItemsPage.jsx').then(m => ({ default: m.ExpiringItemsPage })));
-const ContentArchivePage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.ContentArchivePage })));
-const XOverviewPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.XOverviewPage })));
-const LibraryPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.LibraryPage })));
-const MaterialsPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.MaterialsPage })));
-const RepliesPage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.RepliesPage })));
-const StylePage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.StylePage })));
-const AnalyticsPage = lazy(() => import('../../module-x/src/AnalyticsPage.jsx').then(m => ({ default: m.AnalyticsPage })));
-const DailyTweetsPage = lazy(() => import('../../module-x/src/DailyTweetsPage.jsx').then(m => ({ default: m.DailyTweetsPage })));
-const MenstrualCyclePage = lazy(() => import('../../module-cycle/src/MenstrualCyclePage.jsx').then(m => ({ default: m.MenstrualCyclePage })));
-const KindlePage = lazy(() => import('../../module-kindle/src/KindlePage.jsx').then(m => ({ default: m.KindlePage })));
-const ProgrammingRecordsPage = lazy(() => import('../../module-records/src/ProgrammingRecordsPage.jsx').then(m => ({ default: m.ProgrammingRecordsPage })));
-const AIDashboardPage = lazy(() => import('../../module-ai/src/AIDashboardPage.jsx').then(m => ({ default: m.AIDashboardPage })));
-const PromptPage = lazy(() => import('../../module-ai/src/PromptPage.jsx').then(m => ({ default: m.PromptPage })));
-const SkillsPage = lazy(() => import('../../module-ai/src/SkillsPage.jsx').then(m => ({ default: m.SkillsPage })));
-const StockEntryPlansPage = lazy(() => import('../../module-stock/src/StockEntryPlansPage.jsx').then(m => ({ default: m.StockEntryPlansPage })));
-const StockMarketPage = lazy(() => import('../../module-stock/src/StockMarketPage.jsx').then(m => ({ default: m.StockMarketPage })));
-const StockPositionsPage = lazy(() => import('../../module-stock/src/StockPositionsPage.jsx').then(m => ({ default: m.StockPositionsPage })));
-const StockEventsPage = lazy(() => import('../../module-stock/src/StockEventsPage.jsx').then(m => ({ default: m.StockEventsPage })));
-const StockResearchPage = lazy(() => import('../../module-stock/src/StockResearchPage.jsx').then(m => ({ default: m.StockResearchPage })));
-const OverseasPage = lazy(() => import('../../module-overseas/src/OverseasPage.jsx').then(m => ({ default: m.OverseasPage })));
+const PreferencesPage = lazy(() => import('./PreferencesPage.jsx'));
+const pageComponents = new Map(Array.from(registry.pages)
+  .filter(([, item]) => item.load)
+  .map(([key, item]) => [key, lazy(item.load)]));
 
 const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const MENU_STORAGE_KEY = 'x-assistant-navigation';
 const menuIconOptions = { ChartBar, LayoutGrid, Home, Checklist, Alarm, ChartCandle, Target, ChartLine, Wallet, BrandX, LayoutDashboard, Book, FileText, Archive, Box, History, Palette, ChartPie, Settings, Books, CalendarEvent, Bolt, Database };
-const defaultNavigationGroups = [
-  { id: 'general', items: [
-    { key: 'dashboard-v2', label: '首页', iconName: 'Home' },
-    { key: 'tasks', label: '待办事项', iconName: 'Checklist' },
-    { key: 'expiring', label: '到期与提醒', iconName: 'Alarm' },
-    { key: 'kindle', label: 'Kindle', iconName: 'Books' },
-    { key: 'overseas', label: '出海', iconName: 'Database' }
-  ] },
-  { id: 'stock', label: '股票', iconName: 'ChartCandle', items: [
-    { key: 'stock-entry-plans', label: '待开仓股票', iconName: 'Target' },
-    { key: 'stock-market', label: '市场', iconName: 'ChartLine' },
-    { key: 'stock-events', label: '重要事件', iconName: 'CalendarEvent' },
-    { key: 'stock-positions', label: '仓位管理', iconName: 'Wallet' },
-    { key: 'stock-research', label: '持仓研判', iconName: 'ChartBar' }
-  ] },
-  { id: 'programming', label: '编程', iconName: 'Books', items: [
-    { key: 'programming-records', label: '记录', iconName: 'Book' }
-  ] },
-  { id: 'ai', label: 'AI', iconName: 'Bolt', items: [
-    { key: 'ai-overview', label: 'AI 总览', iconName: 'LayoutDashboard' },
-    { key: 'ai-prompts', label: '提示词', iconName: 'FileText' },
-    { key: 'ai-skills', label: 'Skills', iconName: 'FileText' }
-  ] },
-  { id: 'x', label: 'X ASSISTANT', iconName: 'BrandX', items: [
-    { key: 'x-overview', label: 'X 概览', iconName: 'LayoutDashboard' },
-    { key: 'daily-tweets', label: '每日推文', iconName: 'BrandX' },
-    { key: 'library', label: '内容库', iconName: 'Book' },
-    { key: 'archive', label: '内容归档', iconName: 'Archive' },
-    { key: 'materials', label: '素材库', iconName: 'Box' },
-    { key: 'replies', label: '回复历史', iconName: 'History' },
-    { key: 'style', label: '个人风格', iconName: 'Palette' },
-    { key: 'analytics-v2', label: '数据统计', iconName: 'ChartPie' }
-  ] },
-
-  { id: 'health', label: '健康', iconName: 'ChartLine', items: [
-    { key: 'menstrual-cycle', label: '经期', iconName: 'ChartLine' }
-  ] },
-  { id: 'system', items: [
-    { key: 'settings', label: '设置', iconName: 'Settings' }
-  ] }
-];
-
 function normalizeNavigationGroups(groups) {
   return groups.flatMap((group) => {
     const items = Array.isArray(group.items) ? group.items.map((item) => ({ ...item })) : [];
@@ -151,29 +93,10 @@ const settingsSections = [
   { key: 'data', label: '数据与备份', Icon: Database },
   { key: 'pairing', label: '扩展配对', Icon: LayoutGrid },
   { key: 'system', label: '系统管理', Icon: LayoutDashboard },
+  { key: 'preferences', label: '个性化', Icon: Palette },
   { key: 'navigation', label: '菜单维护', Icon: Settings }
 ];
-const X_ASSISTANT_KEYS = ['x-overview', 'daily-tweets', 'library', 'archive', 'materials', 'replies', 'style', 'analytics-v2'];
-const STOCK_KEYS = ['stock-entry-plans', 'stock-market', 'stock-events', 'stock-positions', 'stock-research'];
-const HEALTH_KEYS = ['menstrual-cycle'];
-const PROGRAMMING_KEYS = ['programming-records'];
-const AI_KEYS = ['ai-overview', 'ai-prompts', 'ai-skills'];
-const GROUP_KEYS = { x: X_ASSISTANT_KEYS, stock: STOCK_KEYS, health: HEALTH_KEYS, programming: PROGRAMMING_KEYS, ai: AI_KEYS };
-const pageLabels = new Map([
-  ['dashboard-v2', '首页'], ['tasks', '待办事项'], ['expiring', '到期与提醒'], ['x-overview', 'X 概览'], ['daily-tweets', '每日推文'], ['library', '内容库'], ['archive', '内容归档'], ['materials', '素材库'],
-  ['kindle', 'Kindle'],
-  ['stock-research', '持仓研判'],
-  ['replies', '回复历史'], ['style', '个人风格'], ['analytics-v2', '数据统计'], ['stock-entry-plans', '待开仓股票'], ['stock-market', '市场'], ['stock-events', '重要事件'], ['stock-positions', '仓位管理'], ['overseas', '出海'], ['menstrual-cycle', '经期'], ['programming-records', '记录'], ['ai-overview', 'AI 总览'], ['ai-prompts', '提示词'], ['ai-skills', 'Skills'], ['settings', '设置']
-]);
-const PAGE_PATHS = { 'dashboard-v2': '/', 'tasks': '/tasks', 'expiring': '/expiring', 'kindle': '/kindle', 'overseas': '/overseas', 'x-overview': '/x-overview', 'daily-tweets': '/daily-tweets', 'library': '/library', 'archive': '/archive', 'materials': '/materials', 'replies': '/replies', 'style': '/style', 'analytics-v2': '/analytics', 'stock-entry-plans': '/stock/entry-plans', 'stock-market': '/stock/market', 'stock-events': '/stock/events', 'stock-positions': '/stock/positions', 'stock-research': '/stock/research', 'menstrual-cycle': '/health/menstrual-cycle', 'programming-records': '/programming/records', 'ai-overview': '/ai', 'ai-prompts': '/ai/prompts', 'ai-skills': '/ai/skills', 'settings': '/settings' };
-function pageFromPath(pathname) {
-  if (pathname === '/stock/stats') return 'stock-positions';
-  const entry = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
-  return entry ? entry[0] : 'dashboard-v2';
-}
-
-
-function PageHeading({ page, dashboard, pageTitle, settingsSection }) {
+function PageHeading({ page, dashboard, pageTitle, settingsSection, name }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     let timer;
@@ -187,11 +110,11 @@ function PageHeading({ page, dashboard, pageTitle, settingsSection }) {
   const lunarToday = page === 'dashboard-v2' ? dashboard?.calendar?.days?.find((day) => day.date === localDateKey(now))?.lunarLabel : null;
   const greeting = now.getHours() < 12 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好';
   const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
-  const headerTitle = page === 'dashboard-v2' ? `${greeting}，${todayLabel}` : pageTitle;
+  const headerTitle = page === 'dashboard-v2' ? `${greeting}，${name ? name + ' · ' : ''}${todayLabel}` : pageTitle;
   return (
     <div>
       <h1>{headerTitle} <time className="dashboard-clock" dateTime={now.toISOString()}><NumberRoller value={now.getHours() * 60 + now.getMinutes()} format={formatClockValue} ariaLabel={now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })} /></time></h1>
-      <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
+      <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'ai-assistant' ? '选择本地材料，检查内容后再发送。' : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
     </div>
   );
 }
@@ -205,7 +128,17 @@ function AppInner() {
     document.documentElement.style.colorScheme = themeMode;
   }, [themeMode]);
   const toast = useToastManager();
-  const [page, setPage] = useState(() => pageFromPath(window.location.pathname));
+  const [preferences, setPreferences] = useState(readPreferences);
+  const [assistantDraft, setAssistantDraft] = useState(() => ({ mode: preferences.mode, text: '', result: '' }));
+  const [page, setPage] = useState(() => window.location.pathname === '/' && !window.location.search && !window.location.hash
+    ? preferences.start : pageFromPath(window.location.pathname));
+  useEffect(() => {
+    if (page !== 'dashboard-v2' && window.location.pathname === '/') window.history.replaceState(null, '', PAGE_PATHS[page]);
+  }, []);
+  function applyPreferences(next) {
+    setPreferences(next);
+    setAssistantDraft(current => current.text || current.result ? current : { ...current, mode: next.mode });
+  }
   const [dailyTweetsDirty, setDailyTweetsDirty] = useState(false);
   const [navigationTarget, setNavigationTarget] = useState(null);
   const refreshId = useRef(0);
@@ -323,7 +256,7 @@ function AppInner() {
     setPage(resolvedPage);
     if (command?.section) setSettingsSection(command.section);
     setNavigationTarget(entityId || command?.create ? {
-      page: resolvedPage, entityId: entityId ? String(entityId) : null, create: command?.create, status: command?.status
+      page: resolvedPage, entityId: entityId ? String(entityId) : null, create: command?.create, status: command?.status, draft: command?.draft
     } : null);
   }
   useEffect(() => {
@@ -380,6 +313,32 @@ function AppInner() {
   async function exportBackup() { await withFeedback(async () => { const result = await api('/backups/export', { method: 'POST', body: JSON.stringify({ password: backupInput.password }) }); const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([result.archive], { type: 'application/json' })); link.download = `x-assistant-backup-${new Date().toISOString().slice(0, 10)}.json`; link.click(); URL.revokeObjectURL(link.href); }, '加密备份已下载'); }
   async function restoreBackup() { await withFeedback(async () => { await api('/backups/restore', { method: 'POST', body: JSON.stringify(backupInput) }); await refresh(); setBackupInput({ password: '', archive: '', confirmation: '' }); }, '备份已恢复；恢复前快照已保留在本机'); }
 
+  const ActivePage = pageComponents.get(page);
+  const ready = (page !== 'x-overview' || dashboard) && (page !== 'style' || style);
+  const command = navigationTarget?.page === page ? navigationTarget : null;
+  const focusId = command?.entityId || null;
+  const pageProps = {
+    tasks: { command, focusId },
+    expiring: { command, focusId },
+    'x-overview': { dashboard, candidateEvent, candidatePlan },
+    'daily-tweets': {
+      modelSettings, onDirtyChange: setDailyTweetsDirty,
+      onNavigate: target => navigate(target, null, target === 'settings' ? { section: 'model' } : null)
+    },
+    library: { topics, filters, setFilters, packs, filteredPacks, candidateArchive: archiveCandidateCopy, candidateEvent, candidatePlan, focusId },
+    archive: { entries: contentArchive, onPerformance: setArchivePerformance },
+    materials: { materials, materialInput, setMaterialInput, addMaterial },
+    replies: { replies },
+    'ai-overview': { modelSettings, onNavigate: navigate },
+    'ai-prompts': { command },
+    'ai-assistant': { modes, draft: assistantDraft, update: setAssistantDraft, navigate },
+    style: { style, withFeedback, refresh },
+    'analytics-v2': { packs, tasks: dashboard?.tasks || [], expiringItems: dashboard?.expiringItems || [] },
+    'stock-entry-plans': { command },
+    'stock-positions': { command },
+    'stock-research': { positions: stockPositions },
+    'programming-records': { command }
+  };
   const customPageLabel = navigationGroups.flatMap((group) => group.items).find((item) => item.key === page)?.label;
   const pageTitle = customPageLabel || pageLabels.get(page) || '首页';
 
@@ -391,7 +350,7 @@ function AppInner() {
           工作台
         </div>
         <Navigation aria-label="主导航" orientation="vertical" activeLink={page}>
-          {navigationGroups.map((group, groupIndex) => {
+          {visibleGroups(navigationGroups, preferences).map((group, groupIndex) => {
             if (group.label) {
               const GroupIcon = menuIconOptions[group.iconName] || LayoutGrid;
               return (
@@ -454,7 +413,7 @@ function AppInner() {
           </Button>
         </div>
         <header className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
-          <PageHeading page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />
+          <PageHeading name={preferences.name} page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />
           {pendingRequestIds.size > 0 && (
             <div className="page-header-actions flex items-center gap-2">
               <Badge aria-live="polite" variant="warning">正在处理数据…</Badge>
@@ -470,29 +429,7 @@ function AppInner() {
             <LoadBoundary key={page}>
               <Suspense fallback={<div data-route-loading role="status">正在加载…</div>}>
                 {page === 'dashboard-v2' && dashboard && <DashboardPage dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
-                {page === 'x-overview' && dashboard && <XOverviewPage dashboard={dashboard} candidateEvent={candidateEvent} candidatePlan={candidatePlan} />}
-                {page === 'daily-tweets' && <DailyTweetsPage modelSettings={modelSettings} onNavigate={(target) => { if (target === 'settings') setSettingsSection('model'); navigate(target); }} onDirtyChange={setDailyTweetsDirty} />}
-                {page === 'expiring' && <ExpiringItemsPage command={navigationTarget} focusId={navigationTarget?.page === 'expiring' ? navigationTarget.entityId : null} />}
-                {page === 'overseas' && <OverseasPage />}
-                {page === 'tasks' && <TaskPage command={navigationTarget} focusId={navigationTarget?.page === 'tasks' ? navigationTarget.entityId : null} />}
-                {page === 'library' && <LibraryPage topics={topics} filters={filters} setFilters={setFilters} packs={packs} filteredPacks={filteredPacks} candidateArchive={archiveCandidateCopy} candidateEvent={candidateEvent} candidatePlan={candidatePlan} focusId={navigationTarget?.page === 'library' ? navigationTarget.entityId : null} />}
-                {page === 'archive' && <ContentArchivePage entries={contentArchive} onPerformance={setArchivePerformance} />}
-                {page === 'materials' && <MaterialsPage materials={materials} materialInput={materialInput} setMaterialInput={setMaterialInput} addMaterial={addMaterial} />}
-                {page === 'replies' && <RepliesPage replies={replies} />}
-                {page === 'ai-overview' && <AIDashboardPage modelSettings={modelSettings} onNavigate={navigate} />}
-                {page === 'ai-prompts' && <PromptPage command={navigationTarget} />}
-                {page === 'ai-skills' && <SkillsPage />}
-                {page === 'style' && style && <StylePage style={style} withFeedback={withFeedback} refresh={refresh} />}
-                {page === 'analytics-v2' && <AnalyticsPage packs={packs} tasks={dashboard?.tasks || []} expiringItems={dashboard?.expiringItems || []} />}
-
-                {page === 'stock-entry-plans' && <StockEntryPlansPage command={navigationTarget} />}
-                {page === 'stock-market' && <StockMarketPage />}
-                {page === 'stock-positions' && <StockPositionsPage command={navigationTarget} />}
-                {page === 'stock-events' && <StockEventsPage />}
-                {page === 'stock-research' && <StockResearchPage positions={stockPositions} />}
-                {page === 'menstrual-cycle' && <MenstrualCyclePage />}
-                {page === 'kindle' && <KindlePage />}
-                {page === 'programming-records' && <ProgrammingRecordsPage command={navigationTarget} />}
+                {ActivePage && ready && <ActivePage {...pageProps[page]} />}
               </Suspense>
             </LoadBoundary>
           </div>
@@ -514,6 +451,11 @@ function AppInner() {
               </Navigation>
             </div>
             <div className="col-span-24 min-w-0 lg:col-span-20 overflow-y-auto">
+              {settingsSection === 'preferences' && <LoadBoundary>
+                <Suspense fallback={<div role="status">正在加载偏好…</div>}>
+                  <PreferencesPage groups={navigationGroups} preferences={preferences} apply={applyPreferences} />
+                </Suspense>
+              </LoadBoundary>}
               {settingsSection === 'system' && <LoadBoundary>
                 <Suspense fallback={<div role="status">正在读取系统状态…</div>}>
                   <SystemCenter onBackup={() => setBackupOpen(true)} onSchedules={() => setSettingsSection('automation')} />

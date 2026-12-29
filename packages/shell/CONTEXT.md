@@ -54,6 +54,8 @@ _Avoid_: 自动覆盖, 静默重复
 
 ## 页面加载
 
-在 `src/App.jsx` 中按页面动态导入组件。只有由外壳提供的数据才需要登记到 `src/pageData.js`。页面自己获取的数据无需重复登记。新增图表类型时在 core 的 ChartCanvas.jsx 中注册对应 ECharts 模块。
+在 `src/moduleRegistry.js` 的 definitions 中登记页面所属组、唯一 key、名称、图标、唯一路径和惰性加载函数。注册表派生菜单、路由、搜索入口、偏好列表和数据依赖。保留已发布的 key，避免旧浏览器丢失自定义名称与排序。首页和设置保留专用布局，新业务页面通过 load 返回带 default 导出的模块。
+
+需要外壳数据时，在注册项的 resources 中声明资源名，并在 `src/pageData.js` 配置资源路径，在 `src/App.jsx` 的 pageProps 提供参数。页面自己获取的数据无需重复登记。新增图表类型时在 core 的 ChartCanvas.jsx 中注册对应 ECharts 模块。
 
 构建后用冷启动比较首页全部脚本字节，包括共享依赖。分别检查有图表和无图表的状态。首页外壳只请求 dashboard 和 stock-positions。HTML 和 API 不缓存，带内容哈希的静态脚本与样式允许浏览器私有缓存。

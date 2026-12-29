@@ -2,6 +2,7 @@ const { createId, asIso, parseJson } = require('./modules/shared');
 const { createRecordsService, normalizeProgrammingText } = require('./modules/records');
 const { createPromptsService } = require('./modules/prompts');
 const { createSkillsService } = require('./modules/skills');
+const { createAssistant } = require('./modules/assistant');
 const { createSearch, createSystemStatus } = require('./modules/workspace');
 const { createTasksService } = require('./modules/tasks');
 const { createCycleService } = require('./modules/cycle');
@@ -1516,6 +1517,7 @@ function createContentHub(options = {}) {
     }
   }
 
+  const assistant = createAssistant(credentialStore, options.assistantTransport);
   const search = createSearch(db);
   const systemStatus = createSystemStatus({ db, dataDirectory, listSchedules, runtime: options.runtime });
 
@@ -1533,6 +1535,18 @@ function createContentHub(options = {}) {
       if (request.method === 'GET' && pathname === '/v1/pairing-code') return sendJson(response, 200, pairingCode());
       if (request.method === 'POST' && pathname === '/v1/pairings') return sendJson(response, 201, createExtensionToken(origin, (await parseRequest(request)).code));
       if (!isAuthorizedExtension(request)) return sendJson(response, 401, { error: '本机服务未配对或访问令牌已失效。' });
+      if (pathname.startsWith('/v1/assistant/')) {
+        if (response.extensionOrigin || ['cross-site', 'same-site'].includes(request.headers['sec-fetch-site'])) {
+          return sendJson(response, 403, { error: '仅限工作台页面访问。' });
+        }
+        if (request.method === 'GET' && pathname === '/v1/assistant/status') {
+          return sendJson(response, 200, await assistant.status());
+        }
+        if (request.method === 'POST' && pathname === '/v1/assistant/generate') {
+          if (request.headers['x-workbench-action'] !== 'generate') return sendJson(response, 403, { error: '请在助手中确认发送。' });
+          return sendJson(response, 200, await assistant.generate(await parseRequest(request)));
+        }
+      }
       if (pathname === '/v1/search' || pathname.startsWith('/v1/system/')) {
         if (response.extensionOrigin || request.headers['sec-fetch-site'] === 'cross-site') {
           return sendJson(response, 403, { error: '仅限工作台页面访问。' });

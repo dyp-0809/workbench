@@ -246,6 +246,7 @@ function AIDashboardPage({ modelSettings, onNavigate }) {
         </div>
         <div className="ai-overview-local-state"><Badge variant="success">本机数据</Badge><span>仅保存在这台设备</span><span className="ai-technical-note" translate="no">存储：SQLite</span></div>
         <div className="ai-overview-hero-actions">
+          <DashboardLink page="ai-assistant" href="/ai/assistant" onNavigate={onNavigate} variant="outline" size="md">AI 助手</DashboardLink>
           <DashboardLink page="ai-prompts" href={AI_ROUTES.prompts} onNavigate={onNavigate} variant="default" size="md"><Plus data-icon="start" />新建提示词</DashboardLink>
           <DashboardLink page="ai-skills" href={AI_ROUTES.skills} onNavigate={onNavigate} variant="outline" size="md"><LayoutDashboard data-icon="start" />浏览技能</DashboardLink>
         </div>

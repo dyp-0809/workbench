@@ -10,6 +10,8 @@ const actions = [
   { title: '新建提示词', page: 'ai-prompts', create: true },
   { title: '新增编程记录', page: 'programming-records', create: true },
   { title: '新增待开仓股票', page: 'stock-entry-plans', create: true },
+  { title: '打开 AI 助手', page: 'ai-assistant' },
+  { title: '个性化', page: 'settings', section: 'preferences' },
   { title: '系统管理', page: 'settings', section: 'system' },
   { title: '网页备份与恢复', action: 'backup' },
   { title: '切换明暗主题', action: 'theme' }

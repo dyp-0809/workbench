@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { loadStockPositionSnapshot } from './stockPositionLoading.js';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '@appica/ui-react/button';
 import { Input } from '@appica/ui-react/input';
@@ -169,10 +170,16 @@ function StockPositionsPage() {
   const [market, setMarket] = useState('US');
   const [stockSymbols, setStockSymbols] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [symbolsError, setSymbolsError] = useState('');
+  const [loadedAt, setLoadedAt] = useState(null);
+  const loadRequestId = useRef(0);
+  const mounted = useRef(false);
   const [saving, setSaving] = useState(false);
   const [savingAssets, setSavingAssets] = useState(false);
   const [priceRefreshing, setPriceRefreshing] = useState(false);
   const [priceRefreshMessage, setPriceRefreshMessage] = useState('');
+  const [priceRefreshFailures, setPriceRefreshFailures] = useState({});
   const [editing, setEditing] = useState(false);
   const [selling, setSelling] = useState(false);
   const [depositSaving, setDepositSaving] = useState(false);
@@ -192,20 +199,35 @@ function StockPositionsPage() {
   const reduceMotion = useReducedMotion();
 
   const load = async () => {
+    if (!mounted.current) return false;
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     try {
-      const [posData, soldData, depositsData, settingsData, symbolsData] = await Promise.all([api('/stock-positions'), api('/stock-sold-positions'), api('/stock-deposits'), api('/stock-settings'), api('/stock-symbols')]);
-      setPositions(posData.positions);
-      setSoldPositions(soldData.soldPositions);
-      setDeposits(depositsData.deposits);
-      setTotalAssets(settingsData.settings.totalAssets);
-      setCnTotalAssets(settingsData.settings.cnTotalAssets);
-      setCryptoTotalAssets(settingsData.settings.cryptoTotalAssets);
-      setAssetsInput(String(market === 'CN' ? settingsData.settings.cnTotalAssets : market === 'CRYPTO' ? settingsData.settings.cryptoTotalAssets : settingsData.settings.totalAssets));
-      setStockSymbols(symbolsData.symbols);
-    } finally { setLoading(false); }
+      const snapshot = await loadStockPositionSnapshot(api);
+      if (!mounted.current || requestId !== loadRequestId.current) return false;
+      setPositions(snapshot.positions);
+      setSoldPositions(snapshot.soldPositions);
+      setDeposits(snapshot.deposits);
+      setTotalAssets(snapshot.settings.totalAssets);
+      setCnTotalAssets(snapshot.settings.cnTotalAssets);
+      setCryptoTotalAssets(snapshot.settings.cryptoTotalAssets);
+      if (snapshot.symbols !== null) setStockSymbols(snapshot.symbols);
+      setSymbolsError(snapshot.symbolsError);
+      setLoadError('');
+      setLoadedAt(new Date().toISOString());
+      return true;
+    } catch (error) {
+      if (mounted.current && requestId === loadRequestId.current) setLoadError(error.message || '仓位数据加载失败。');
+      return false;
+    } finally {
+      if (mounted.current && requestId === loadRequestId.current) setLoading(false);
+    }
   };
-  useEffect(() => { load().catch(() => { setPositions([]); setSoldPositions([]); setDeposits([]); setTotalAssets(0); setCnTotalAssets(0); setCryptoTotalAssets(0); setAssetsInput('0'); setStockSymbols([]); }); }, []);
+  useEffect(() => {
+    mounted.current = true;
+    load();
+    return () => { mounted.current = false; loadRequestId.current += 1; };
+  }, []);
   useEffect(() => { setAssetsInput(String(market === 'CN' ? cnTotalAssets : market === 'CRYPTO' ? cryptoTotalAssets : totalAssets)); }, [market, totalAssets, cnTotalAssets, cryptoTotalAssets]);
 
   const marketPositions = useMemo(() => positions.filter((item) => market === 'CRYPTO' ? item.assetType === 'crypto' : item.market === market && item.assetType !== 'crypto'), [positions, market]);
@@ -304,8 +326,18 @@ function StockPositionsPage() {
     setPriceRefreshing(true); if (!automatic) setPriceRefreshMessage('');
     try {
       const result = await api('/stock-positions/refresh-prices', { method: 'POST', body: JSON.stringify({ market: marketToRefresh }) });
-      await load();
-      if (!automatic) setPriceRefreshMessage(`已刷新 ${result.updated.length} 笔${MARKET_LABEL[marketToRefresh]}现价。`);
+      if (!mounted.current) return;
+      const failed = result.failed || [];
+      setPriceRefreshFailures((current) => {
+        const next = { ...current };
+        for (const item of result.updated) delete next[item.id];
+        for (const item of failed) next[item.id] = item.reason;
+        return next;
+      });
+      const reloaded = await load();
+      if (reloaded && (!automatic || failed.length)) setPriceRefreshMessage(failed.length
+        ? `${MARKET_LABEL[marketToRefresh]}行情：已刷新 ${result.updated.length} 笔，${failed.length} 笔失败并保留旧价（${[...new Set(failed.map((item) => item.symbol))].join('、')}）。可再次刷新重试。`
+        : `已刷新 ${result.updated.length} 笔${MARKET_LABEL[marketToRefresh]}现价。`);
     } catch {
       // API 错误由应用壳的全局 Toast 统一展示。
     } finally { setPriceRefreshing(false); }
@@ -317,8 +349,25 @@ function StockPositionsPage() {
       .catch(() => null);
   }, []);
 
+  if (!loadedAt) {
+    return <SectionCard title={loadError ? '仓位数据暂时无法加载' : '正在加载仓位数据'}>
+      <div aria-busy={loading}>
+        {loadError ? <p className="text-sm text-error-emphasis" role="alert">{loadError} 尚未取得完整仓位与资金数据，暂不展示资产汇总。</p> : <p className="text-sm text-foreground-muted" role="status">正在读取持仓与资金数据…</p>}
+        {loadError && <Button className="mt-3" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) load(); }}>{loading ? '正在重试…' : '重试加载'}</Button>}
+      </div>
+    </SectionCard>;
+  }
+
   return (
     <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3" aria-busy={loading}>
+        <div className="min-w-0 text-sm">
+          {loadError && <p className="text-error-emphasis" role="alert">仓位数据刷新失败：{loadError}。当前保留上次成功读取的数据。</p>}
+          {symbolsError && <p className="text-foreground-muted">代码建议暂不可用：{symbolsError}。仍可手动输入代码。</p>}
+          <p className="text-xs text-foreground-muted" role="status">{loading ? '正在重新读取，当前仍显示上次数据。' : `仓位数据读取于 ${new Date(loadedAt).toLocaleString('zh-CN', { hour12: false })}（非行情报价时间）`}</p>
+        </div>
+        <Button variant="outline" aria-disabled={loading} onClick={() => { if (!loading) load(); }}>{loading ? '正在读取…' : loadError || symbolsError ? '重试加载' : '重新读取数据'}</Button>
+      </div>
       <div className="border-b border-border">
         <Tabs value={market} onValueChange={(nextMarket) => { setMarket(nextMarket); setDetailItem(null); setOverviewPanel(null); setPriceRefreshMessage(''); }} variant="line" size="lg">
           <TabsList aria-label="持仓市场">
@@ -371,8 +420,8 @@ function StockPositionsPage() {
           </div>
         </div>
         <p className="mb-4 text-xs leading-5 text-foreground-muted">{market === 'US' ? '配置 Finnhub API Key 后可刷新美股现价。' : market === 'CN' ? 'A 股行情由东方财富公开行情接口提供，无需额外配置；ETF 同时显示实时 IOPV 与溢价率。' : '加密货币行情来自 Binance 公开 USDT 交易对，无需额外配置。'} 完整估值、价格与操作收进持仓详情。</p>
-        {priceRefreshMessage && <p className="mb-3 text-sm text-success-emphasis" aria-live="polite">{priceRefreshMessage}</p>}
-        {loading ? <p className="text-foreground-muted">正在加载持仓…</p> : marketPositions.length ? sortedPositions.length ? (
+        {priceRefreshMessage && <p className="mb-3 text-sm text-foreground-muted" role="status">{priceRefreshMessage}</p>}
+        {marketPositions.length ? sortedPositions.length ? (
           <div className="w-full overflow-x-auto">
             <Table hoverableRows>
               <TableHeader>
@@ -404,6 +453,7 @@ function StockPositionsPage() {
                       <TableCell>
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5"><span className="font-medium">{item.symbol}</span><Badge variant="outline" size="sm">{MARKET_LABEL[itemMarket] || itemMarket}</Badge></div>
                         {item.name && <div className="text-xs text-foreground-muted">{item.name}</div>}
+                        {priceRefreshFailures[item.id] && <p className="text-xs text-error-emphasis">刷新失败，保留旧价：{priceRefreshFailures[item.id]}{item.priceUpdatedAt ? ` · 原报价 ${new Date(item.priceUpdatedAt).toLocaleString('zh-CN', { hour12: false })}` : ' · 报价时间未知'}</p>}
                         <div className="text-xs font-semibold tabular-nums text-foreground-intense"><NumberRoller value={item.quantity} />{item.assetType === 'crypto' ? '' : ' 股'}</div>
                       </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums" style={{ color: pnl >= 0 ? 'var(--profit)' : 'var(--loss)' }}><AnimatedPercent value={pnlPercent} /></TableCell>
@@ -452,7 +502,7 @@ function StockPositionsPage() {
         </SectionCard>
 
         <SectionCard title="目标仓位偏差">
-          {loading ? <p className="text-sm text-foreground-muted">正在计算仓位偏差…</p> : allocationDeviations.length ? (
+          {allocationDeviations.length ? (
             <div className="flex flex-col gap-3">
               {allocationDeviations.slice(0, 2).map(({ item, currentPercent }) => <AllocationDeviation key={item.id} item={item} currentPercent={currentPercent} />)}
               <Button className="mt-1 w-full" variant="outline" onClick={() => setOverviewPanel('allocation')}>查看全部偏差</Button>
@@ -469,7 +519,7 @@ function StockPositionsPage() {
             <DialogDescription>{overviewPanel === 'pnl' ? '浮动盈亏、已实现盈亏与单笔贡献。' : overviewPanel === 'assets' ? '初始资金、累计入金、现金与持仓市值。' : overviewPanel === 'allocation' ? '按实际仓位与目标仓位的偏离程度排序。' : overviewPanel === 'deposits' ? '入金会在初始资金之外计入当前账户本金。' : '已完成卖出的历史记录。'}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            {overviewPanel === 'pnl' && <StockStatsPage positions={marketPositions} soldPositions={marketSoldPositions} loading={loading} />}
+            {overviewPanel === 'pnl' && <StockStatsPage positions={marketPositions} soldPositions={marketSoldPositions} loading={false} />}
             {overviewPanel === 'assets' && (
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)] items-center gap-6">
                 <Chart option={chartOption} height={260} />

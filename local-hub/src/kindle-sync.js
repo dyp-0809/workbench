@@ -5,10 +5,10 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const DEFAULT_KINDLE_SYNC_CONFIG = Object.freeze({
-  sourceDir: '/Users/duanyipeng/Desktop/电子书',
+  sourceDir: '$HOME/Desktop/电子书',
   destDir: '/mnt/us/documents/Books',
   keyFile: '$HOME/.ssh/kindle_koreader',
-  kindleHost: '192.168.0.106',
+  kindleHost: '',
   port: 2222
 });
 const REMOTE_USER = 'root';

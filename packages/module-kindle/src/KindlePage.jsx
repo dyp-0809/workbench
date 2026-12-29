@@ -21,10 +21,10 @@ const IMPORT_FORMATS = [...new Set([...KINDLE_TRANSFER_FORMATS, ...KINDLE_DEVICE
 const IMPORT_FORMAT_SET = new Set(IMPORT_FORMATS.map((format) => format.toLowerCase()));
 const IMPORT_ACCEPT = IMPORT_FORMATS.map((format) => `.${format.toLowerCase()}`).join(',');
 const DEFAULT_SYNC_CONFIG = Object.freeze({
-  sourceDir: '/Users/duanyipeng/Desktop/电子书',
+  sourceDir: '$HOME/Desktop/电子书',
   destDir: '/mnt/us/documents/Books',
   keyFile: '$HOME/.ssh/kindle_koreader',
-  kindleHost: '192.168.0.106',
+  kindleHost: '',
   port: '2222'
 });
 
@@ -85,7 +85,7 @@ function KindlePage() {
   const syncReady = Object.values(syncConfig).every((value) => String(value).trim());
   const updateSyncConfig = (field) => (event) => setSyncConfig((current) => ({ ...current, [field]: event.target.value }));
   const openSyncDialog = () => {
-    setSyncConfig({ ...DEFAULT_SYNC_CONFIG });
+    setSyncConfig(current => ({ ...DEFAULT_SYNC_CONFIG, kindleHost: current.kindleHost }));
     setSyncResult(null);
     setSyncError('');
     setSyncOpen(true);
@@ -249,7 +249,7 @@ function KindlePage() {
               </Field>
               <Field>
                 <FieldLabel>Kindle 地址</FieldLabel>
-                <Input value={syncConfig.kindleHost} onChange={updateSyncConfig('kindleHost')} spellCheck={false} />
+                <Input placeholder="请输入 Kindle 局域网地址" value={syncConfig.kindleHost} onChange={updateSyncConfig('kindleHost')} spellCheck={false} />
               </Field>
               <Field>
                 <FieldLabel>SSH 端口</FieldLabel>

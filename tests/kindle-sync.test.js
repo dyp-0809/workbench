@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 const { createContentHub } = require('../local-hub/src/content-hub.js');
-const { createKindleSync } = require('../local-hub/src/kindle-sync.js');
+const { createKindleSync, normalizeKindleSyncConfig } = require('../local-hub/src/kindle-sync.js');
 
 function createFixture() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'x-assistant-kindle-'));
@@ -30,12 +30,12 @@ test('Kindle 同步保留目录结构并跳过远端已有文件', async () => {
       return { code: 0, stdout: '', stderr: '' };
     };
     const sync = createKindleSync({ runCommand });
-    const result = await sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.168.0.106', port: 2222 });
+    const result = await sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.0.2.10', port: 2222 });
 
     assert.deepEqual({ total: result.total, skipped: result.skipped, uploaded: result.uploaded, failed: result.failed.length, completed: result.completed }, { total: 3, skipped: 1, uploaded: 2, failed: 0, completed: true });
     const copyCalls = calls.filter(({ command }) => command === 'scp');
     assert.equal(copyCalls.length, 2);
-    assert.ok(copyCalls.every(({ args }) => args.at(-1).startsWith('root@192.168.0.106:/mnt/us/documents/Books/') && args.at(-1).includes('.workbench-') && !args.at(-1).endsWith('/')));
+    assert.ok(copyCalls.every(({ args }) => args.at(-1).startsWith('root@192.0.2.10:/mnt/us/documents/Books/') && args.at(-1).includes('.workbench-') && !args.at(-1).endsWith('/')));
     assert.ok(copyCalls.some(({ args }) => args.at(-2) === path.join(fixture.sourceDir, 'nested', 'new book.pdf')));
     const nestedCopyCall = copyCalls.find(({ args }) => args.at(-2) === path.join(fixture.sourceDir, 'nested', 'new book.pdf'));
     assert.ok(nestedCopyCall);
@@ -59,7 +59,7 @@ test('Kindle 同步上传失败时清理远端临时文件', async () => {
       return { code: 0, stdout: '', stderr: '' };
     };
     const sync = createKindleSync({ runCommand });
-    const result = await sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.168.0.106', port: 2222 });
+    const result = await sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.0.2.10', port: 2222 });
 
     assert.deepEqual({ total: result.total, skipped: result.skipped, uploaded: result.uploaded, failed: result.failed.length, completed: result.completed }, { total: 3, skipped: 0, uploaded: 0, failed: 3, completed: false });
     const copyCalls = calls.filter(({ command }) => command === 'scp');
@@ -78,7 +78,7 @@ test('Kindle 同步拒绝不安全的设备地址', async () => {
   const fixture = createFixture();
   try {
     const sync = createKindleSync({ runCommand: async () => ({ code: 0, stdout: '', stderr: '' }) });
-    await assert.rejects(() => sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.168.0.106;touch', port: 2222 }), /Kindle 地址/);
+    await assert.rejects(() => sync({ sourceDir: fixture.sourceDir, destDir: '/mnt/us/documents/Books', keyFile: fixture.keyFile, kindleHost: '192.0.2.10;touch', port: 2222 }), /Kindle 地址/);
   } finally {
     fs.rmSync(fixture.directory, { recursive: true, force: true });
   }
@@ -96,7 +96,7 @@ test('Kindle 同步接口接收弹窗确认后的参数', async () => {
   });
   const address = await hub.listen(0);
   try {
-    const input = { sourceDir: '/tmp/books', destDir: '/mnt/us/documents/Books', keyFile: '$HOME/.ssh/kindle_koreader', kindleHost: '192.168.0.106', port: '2222' };
+    const input = { sourceDir: '/tmp/books', destDir: '/mnt/us/documents/Books', keyFile: '$HOME/.ssh/kindle_koreader', kindleHost: '192.0.2.10', port: '2222' };
     const response = await fetch(`http://127.0.0.1:${address.port}/v1/kindle/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { total: 1, skipped: 1, uploaded: 0, failed: [], completed: true });
@@ -105,4 +105,10 @@ test('Kindle 同步接口接收弹窗确认后的参数', async () => {
     await hub.close();
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('Kindle requires an explicit host and resolves the current home directory', () => {
+  assert.throws(() => normalizeKindleSyncConfig(), /Kindle 地址/);
+  const config = normalizeKindleSyncConfig({ kindleHost: '192.0.2.10' });
+  assert.equal(config.sourceDir, path.join(os.homedir(), 'Desktop', '电子书'));
 });

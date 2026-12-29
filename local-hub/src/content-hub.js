@@ -17,6 +17,7 @@ const { createGitHubRepositoryCapture, mapGitHubRepository, parseGitHubRepositor
 const { clearGitHubStarsToken, fetchGitHubStarredPage, getSafeGitHubStarsSettings, readGitHubStarsToken, writeGitHubStarsToken } = require('./github-stars');
 const { createCredentialStore } = require('./credentials');
 const { getMarketEvents: buildMarketEventsResponse } = require('./stock-events');
+const { createStockResearch } = require('./stock-research-service');
 const DEFAULT_STOCK_ALERT_RULES = [
   { id: 'attention', level: '注意', uvxyThreshold: 8, marketThreshold: -1, twoDayThreshold: null, message: '波动率明显升温，关注仓位风险', enabled: true },
   { id: 'risk-warning', level: '风险预警', uvxyThreshold: 15, marketThreshold: -2, twoDayThreshold: null, message: '市场风险规避加剧，避免追涨杀跌', enabled: true },
@@ -992,6 +993,8 @@ function createContentHub(options = {}) {
   const db = new Database(databasePath);
   initializeSchema(db);
   initializeStockDatabase(db, stockDatabasePath);
+  // Explicit options only: normal startup neither migrates research nor enables requests.
+  const stockResearch = createStockResearch({ db, config: options.stockResearch, now: () => now().getTime() });
   const credentialStore = createCredentialStore(db, now);
   restoreLegacyArchiveData(db, path.join(dataDirectory, 'workbench.sqlite.legacy'), now);
   const bindCredentialStore = (handler) => typeof handler === 'function' ? (...args) => handler(...args, credentialStore) : undefined;
@@ -2342,13 +2345,23 @@ async function createStockPosition(input) {
     }));
     const marketPositions = positions.filter(isSelectedMarket);
     const quotesBySymbol = new Map();
+    const failedBySymbol = new Map();
     for (const position of marketPositions) {
-      if (!quotesBySymbol.has(position.symbol)) quotesBySymbol.set(position.symbol, await fetchQuote(position.symbol));
+      if (quotesBySymbol.has(position.symbol) || failedBySymbol.has(position.symbol)) continue;
+      try {
+        const quote = await fetchQuote(position.symbol);
+        const currentPrice = normalizeStockNumber(quote?.currentPrice, `${source} 现价`);
+        if (currentPrice <= 0) throw new Error(`${source} 未返回有效现价。`);
+        quotesBySymbol.set(position.symbol, { ...quote, currentPrice });
+      } catch (error) {
+        failedBySymbol.set(position.symbol, error.message || `${source} 行情刷新失败。`);
+      }
     }
     const timestamp = asIso(undefined, now());
     const update = db.prepare('UPDATE stock.stock_positions SET current_price = ?, trailing_pe = ?, forward_pe = ?, iopv = ?, price_updated_at = ?, market_error = ?, updated_at = ? WHERE id = ?');
     const updated = [];
     for (const position of marketPositions) {
+      if (failedBySymbol.has(position.symbol)) continue;
       const quote = quotesBySymbol.get(position.symbol);
       let valuation = { trailingPE: null, forwardPE: null };
       let valuationError = null;
@@ -2359,7 +2372,9 @@ async function createStockPosition(input) {
       update.run(quote.currentPrice, valuation.trailingPE ?? null, valuation.forwardPE ?? null, iopv, quote.quotedAt || timestamp, valuationError, timestamp, position.id);
       updated.push({ id: position.id, symbol: position.symbol, currentPrice: quote.currentPrice, change: quote.change, changePercent: quote.changePercent, iopv, priceUpdatedAt: quote.quotedAt || timestamp, trailingPE: valuation.trailingPE ?? null, forwardPE: valuation.forwardPE ?? null, valuationError });
     }
-    return { updated, skipped };
+    const failed = marketPositions.filter((position) => failedBySymbol.has(position.symbol))
+      .map((position) => ({ id: position.id, symbol: position.symbol, reason: failedBySymbol.get(position.symbol) }));
+    return { updated, skipped, failed };
   }
 
   async function refreshStockEntryPlanMarketData() {
@@ -2993,7 +3008,7 @@ async function createStockPosition(input) {
   }
 
   function getStyle() {
-    const weights = { selected: 1, copied: 0, queued: 3, published: 3 };
+    const weights = { selected: 1, copied: 2, queued: 3, published: 3 };
     const replyRows = db.prepare(`SELECT s.language, s.style, s.human_tone AS humanTone, e.event_type
       FROM reply_draft_events e JOIN reply_drafts d ON d.id = e.draft_id JOIN reply_sessions s ON s.id = d.session_id`).all();
     const candidateRows = db.prepare(`SELECT c.topic, c.format, c.language, c.tone, e.event_type
@@ -3240,16 +3255,17 @@ async function createStockPosition(input) {
   }
 
   function exportEncryptedBackup(password) {
+    stockResearch.assertIdle();
     return { createdAt: now().toISOString(), archive: encryptBackup(snapshotDatabase(), password) };
   }
 
   function restoreEncryptedBackup(archive, password) {
     const snapshot = decryptBackup(archive, password);
     if (!snapshot?.tables || typeof snapshot.tables !== 'object') throw new Error('备份内容无效。');
-    const stockTables = {
+    const stockTables = stockResearch.prepareRestore({
       ...Object.fromEntries(STOCK_TABLES.filter((table) => Array.isArray(snapshot.tables[table])).map((table) => [table, snapshot.tables[table]])),
       ...(snapshot.stockTables && typeof snapshot.stockTables === 'object' ? snapshot.stockTables : {})
-    };
+    });
     const availableTables = new Set(Object.keys(snapshot.tables).filter((table) => hasTable(db, 'main', table)));
     const availableStockTables = new Set(Object.keys(stockTables).filter((table) => hasTable(db, 'stock', table)));
     if (!availableTables.size && !availableStockTables.size) throw new Error('备份不包含可恢复的数据。');
@@ -3464,6 +3480,7 @@ async function createStockPosition(input) {
         return sendJson(response, 200, getArchiveProfile());
       }
       if (request.method === 'GET' && pathname === '/v1/profile') return sendJson(response, 200, { profile: getProfile() });
+      if (request.method === 'PUT' && pathname === '/v1/profile') return sendJson(response, 200, { profile: setProfile(await parseRequest(request)) });
       if (request.method === 'PUT' && pathname === '/v1/preference-overrides') return sendJson(response, 200, { preference: setPreferenceOverride(await parseRequest(request)) });
       if (request.method === 'GET' && pathname === '/v1/github-stars-settings') {
         try {
@@ -3614,6 +3631,7 @@ async function createStockPosition(input) {
         return plan ? sendJson(response, 200, { plan }) : sendJson(response, 404, { error: '待开仓股票不存在。' });
       }
       if (stockEntryPlanMatch && request.method === 'DELETE') return deleteStockEntryPlan(stockEntryPlanMatch[1]) ? sendJson(response, 204, {}) : sendJson(response, 404, { error: '待开仓股票不存在。' });
+      if (pathname === '/v1/stock-research' || pathname.startsWith('/v1/stock-research/')) return await stockResearch.handle({ request, pathname, url, response, sendJson, parseRequest });
       if (request.method === 'GET' && pathname === '/v1/stock-settings') return sendJson(response, 200, { settings: getStockSettings() });
       if (request.method === 'PUT' && pathname === '/v1/stock-settings') return sendJson(response, 200, { settings: setStockSettings(await parseRequest(request)) });
       if (request.method === 'GET' && pathname === '/v1/stock-positions') return sendJson(response, 200, { positions: listStockPositions() });

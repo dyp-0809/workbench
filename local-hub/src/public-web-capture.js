@@ -358,4 +358,5 @@ function createPublicWebCapture({ hostnameResolver = (hostname) => dns.promises.
   };
 }
 
-module.exports = { createPublicWebCapture };
+// Shared with the research adapter; callers still enforce their own endpoint policy.
+module.exports = { createPublicWebCapture, parsePublicUrl, resolvePublicAddresses, headerValue };

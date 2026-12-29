@@ -36,12 +36,12 @@ import { MenstrualCyclePage } from '@personal-workbench/module-cycle';
 import { KindlePage } from '@personal-workbench/module-kindle';
 import { ProgrammingRecordsPage } from '@personal-workbench/module-records';
 import { AIDashboardPage, PromptPage, SkillsPage } from '@personal-workbench/module-ai';
-import { StockEntryPlansPage, StockMarketPage, StockPositionsPage, StockEventsPage } from '@personal-workbench/module-stock';
+import { StockEntryPlansPage, StockMarketPage, StockPositionsPage, StockEventsPage, StockResearchPage } from '@personal-workbench/module-stock';
 import { OverseasPage } from '@personal-workbench/module-overseas';
 
 const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const MENU_STORAGE_KEY = 'x-assistant-navigation';
-const menuIconOptions = { LayoutGrid, Home, Checklist, Alarm, ChartCandle, Target, ChartLine, Wallet, BrandX, LayoutDashboard, Book, FileText, Archive, Box, History, Palette, ChartPie, Settings, Books, CalendarEvent, Bolt, Database };
+const menuIconOptions = { ChartBar, LayoutGrid, Home, Checklist, Alarm, ChartCandle, Target, ChartLine, Wallet, BrandX, LayoutDashboard, Book, FileText, Archive, Box, History, Palette, ChartPie, Settings, Books, CalendarEvent, Bolt, Database };
 const defaultNavigationGroups = [
   { id: 'general', items: [
     { key: 'dashboard-v2', label: '首页', iconName: 'Home' },
@@ -54,7 +54,8 @@ const defaultNavigationGroups = [
     { key: 'stock-entry-plans', label: '待开仓股票', iconName: 'Target' },
     { key: 'stock-market', label: '市场', iconName: 'ChartLine' },
     { key: 'stock-events', label: '重要事件', iconName: 'CalendarEvent' },
-    { key: 'stock-positions', label: '仓位管理', iconName: 'Wallet' }
+    { key: 'stock-positions', label: '仓位管理', iconName: 'Wallet' },
+    { key: 'stock-research', label: '持仓研判', iconName: 'ChartBar' }
   ] },
   { id: 'programming', label: '编程', iconName: 'Books', items: [
     { key: 'programming-records', label: '记录', iconName: 'Book' }
@@ -135,7 +136,7 @@ const settingsSections = [
   { key: 'navigation', label: '菜单维护', Icon: Settings }
 ];
 const X_ASSISTANT_KEYS = ['x-overview', 'daily-tweets', 'library', 'archive', 'materials', 'replies', 'style', 'analytics-v2'];
-const STOCK_KEYS = ['stock-entry-plans', 'stock-market', 'stock-events', 'stock-positions'];
+const STOCK_KEYS = ['stock-entry-plans', 'stock-market', 'stock-events', 'stock-positions', 'stock-research'];
 const HEALTH_KEYS = ['menstrual-cycle'];
 const PROGRAMMING_KEYS = ['programming-records'];
 const AI_KEYS = ['ai-overview', 'ai-prompts', 'ai-skills'];
@@ -143,9 +144,10 @@ const GROUP_KEYS = { x: X_ASSISTANT_KEYS, stock: STOCK_KEYS, health: HEALTH_KEYS
 const pageLabels = new Map([
   ['dashboard-v2', '首页'], ['tasks', '待办事项'], ['expiring', '到期与提醒'], ['x-overview', 'X 概览'], ['daily-tweets', '每日推文'], ['library', '内容库'], ['archive', '内容归档'], ['materials', '素材库'],
   ['kindle', 'Kindle'],
+  ['stock-research', '持仓研判'],
   ['replies', '回复历史'], ['style', '个人风格'], ['analytics-v2', '数据统计'], ['stock-entry-plans', '待开仓股票'], ['stock-market', '市场'], ['stock-events', '重要事件'], ['stock-positions', '仓位管理'], ['overseas', '出海'], ['menstrual-cycle', '经期'], ['programming-records', '记录'], ['ai-overview', 'AI 总览'], ['ai-prompts', '提示词'], ['ai-skills', 'Skills'], ['settings', '设置']
 ]);
-const PAGE_PATHS = { 'dashboard-v2': '/', 'tasks': '/tasks', 'expiring': '/expiring', 'kindle': '/kindle', 'overseas': '/overseas', 'x-overview': '/x-overview', 'daily-tweets': '/daily-tweets', 'library': '/library', 'archive': '/archive', 'materials': '/materials', 'replies': '/replies', 'style': '/style', 'analytics-v2': '/analytics', 'stock-entry-plans': '/stock/entry-plans', 'stock-market': '/stock/market', 'stock-events': '/stock/events', 'stock-positions': '/stock/positions', 'menstrual-cycle': '/health/menstrual-cycle', 'programming-records': '/programming/records', 'ai-overview': '/ai', 'ai-prompts': '/ai/prompts', 'ai-skills': '/ai/skills', 'settings': '/settings' };
+const PAGE_PATHS = { 'dashboard-v2': '/', 'tasks': '/tasks', 'expiring': '/expiring', 'kindle': '/kindle', 'overseas': '/overseas', 'x-overview': '/x-overview', 'daily-tweets': '/daily-tweets', 'library': '/library', 'archive': '/archive', 'materials': '/materials', 'replies': '/replies', 'style': '/style', 'analytics-v2': '/analytics', 'stock-entry-plans': '/stock/entry-plans', 'stock-market': '/stock/market', 'stock-events': '/stock/events', 'stock-positions': '/stock/positions', 'stock-research': '/stock/research', 'menstrual-cycle': '/health/menstrual-cycle', 'programming-records': '/programming/records', 'ai-overview': '/ai', 'ai-prompts': '/ai/prompts', 'ai-skills': '/ai/skills', 'settings': '/settings' };
 function pageFromPath(pathname) {
   if (pathname === '/stock/stats') return 'stock-positions';
   const entry = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
@@ -202,7 +204,7 @@ function AppInner() {
       return next;
     });
     const error = (event) => {
-      if (page === 'ai-overview') return;
+      if (page === 'ai-overview' || page === 'stock-research') return;
       const message = event.detail.message;
       toast.add({
         title: '请求失败',
@@ -386,7 +388,7 @@ function AppInner() {
         <header className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
           <div>
             <h1>{headerTitle} <time className="dashboard-clock" dateTime={now.toISOString()}><NumberRoller value={now.getHours() * 60 + now.getMinutes()} format={formatClockValue} ariaLabel={now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })} /></time></h1>
-            <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
+            <p className="text-foreground-muted">{page === 'dashboard-v2' ? `今天的重点、时间线与下一步行动都在这里${lunarToday ? ` · ${lunarToday}` : ''}` : page === 'stock-research' ? '基于公开材料的单标的研究；仓位信息留在本地，真实生成需另行授权' : page === 'settings' && settingsSection === 'navigation' ? '调整工作台主导航的分组、顺序与图标；变化会自动保存在当前浏览器' : page === 'overseas' ? '在需要时，直接进入网络、通信或支付服务；所有信息只保存在本机。' : '内容、素材与互动记录仅保留在本机；模型密钥由 SQLite 管理'}</p>
           </div>
           {pendingRequestIds.size > 0 && (
             <div className="page-header-actions flex items-center gap-2">
@@ -417,6 +419,7 @@ function AppInner() {
             {page === 'stock-market' && <StockMarketPage />}
             {page === 'stock-positions' && <StockPositionsPage />}
             {page === 'stock-events' && <StockEventsPage />}
+            {page === 'stock-research' && <StockResearchPage positions={stockPositions} />}
             {page === 'menstrual-cycle' && <MenstrualCyclePage />}
             {page === 'kindle' && <KindlePage />}
             {page === 'programming-records' && <ProgrammingRecordsPage />}

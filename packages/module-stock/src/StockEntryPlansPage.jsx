@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@appica/ui-react/button';
 import { Input } from '@appica/ui-react/input';
 import { Textarea } from '@appica/ui-react/textarea';
@@ -11,10 +11,15 @@ import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogClose } from '@appica/ui-react/dialog';
 import { Plus } from '@appica/icons-react';
 import { api, reportApiError, Empty, LoadingButton, SectionCard, NumberRoller } from '@personal-workbench/core';
+import { getEntryPriceDistance } from './stockEntryDistance.js';
+import { selectEntryPlans } from './stockEntryView.js';
+import { mergeEntryMarketData } from './stockEntryMarketData.js';
 
 const MARKET_LABEL = { US: '美股', HK: '港股', CN: 'A 股' };
 const MARKET_CURRENCY = { US: '$', HK: 'HK$', CN: '¥' };
 const EMPTY_PLAN = { symbol: '', name: '', market: 'US', entryPrice: 0, targetPercent: null, notes: '' };
+const STATUS_FILTER_LABEL = { all: '全部', openable: '已到目标价', waiting: '等待回落', unavailable: '暂无有效报价' };
+const DISTANCE_SORT_LABEL = { original: '原顺序', nearest: '距目标最近', farthest: '距目标最远' };
 
 function formatMoney(value, market = 'US') {
   const amount = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -93,6 +98,10 @@ function StockEntryPlansPage() {
   const [opening, setOpening] = useState(false);
   const [marketData, setMarketData] = useState({});
   const [marketRefreshing, setMarketRefreshing] = useState(false);
+  const marketRefreshLock = useRef(false);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [distanceSort, setDistanceSort] = useState('original');
+  const visiblePlans = selectEntryPlans(plans, marketData, statusFilter, distanceSort);
 
   const load = async () => {
     setLoading(true);
@@ -100,13 +109,15 @@ function StockEntryPlansPage() {
       const [planData, symbolData] = await Promise.all([api('/stock-entry-plans'), api('/stock-symbols')]);
       setPlans(planData.plans);
       setMarketData(Object.fromEntries(planData.plans.map((plan) => [plan.id, {
+        market: plan.market,
         currentPrice: plan.currentPrice,
         trailingPE: plan.trailingPE,
         forwardPE: plan.forwardPE,
         status: plan.marketStatus,
         priceUpdatedAt: plan.marketUpdatedAt,
-        error: plan.marketError,
-        valuationError: plan.marketError
+        valuationUpdatedAt: plan.marketUpdatedAt,
+        // Persisted marketError does not distinguish quote and valuation errors.
+        cacheError: plan.marketError
       }])));
       setSymbols(symbolData.symbols);
       return planData;
@@ -115,20 +126,20 @@ function StockEntryPlansPage() {
     } finally { setLoading(false); }
   };
   const refreshMarketData = async () => {
+    if (marketRefreshLock.current) return;
+    marketRefreshLock.current = true;
     setMarketRefreshing(true);
     try {
       const response = await api('/stock-entry-plans/refresh-market-data', { method: 'POST' });
-      const nextData = Object.fromEntries([
-        ...(response.updated || []).map((item) => [item.id, item]),
-        ...(response.failed || []).map((item) => [item.id, { error: item.reason }]),
-        ...(response.skipped || []).map((item) => [item.id, { skipped: item.reason }])
-      ]);
-      setMarketData((current) => ({ ...current, ...nextData }));
+      setMarketData((current) => mergeEntryMarketData(current, response));
       const failures = response.failed || [];
       if (failures.length) reportApiError(new Error(`以下代码行情刷新失败：${[...new Set(failures.map((item) => item.symbol))].join('、')}。`));
-    } catch {
-      // API 错误由应用壳的全局 Toast 统一展示。
-    } finally { setMarketRefreshing(false); }
+    } catch (error) {
+      // The global Toast reports the request error; rows retain their snapshots.
+      setMarketData((current) => mergeEntryMarketData(current, {
+        failed: Object.entries(current).filter(([, quote]) => quote.market === 'US').map(([id]) => ({ id, reason: error.message }))
+      }));
+    } finally { marketRefreshLock.current = false; setMarketRefreshing(false); }
   };
 
   useEffect(() => {
@@ -167,22 +178,52 @@ function StockEntryPlansPage() {
     <div className="flex flex-col gap-4">
       <SectionCard title="待开仓股票">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div><p className="m-0 text-sm text-foreground-muted">记录关注股票及计划开仓位置；实际建仓后可一键转入仓位管理。</p></div>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={marketRefreshing} onClick={refreshMarketData}>{marketRefreshing ? '正在刷新…' : '刷新美股行情'}</Button><Button onClick={() => { setInput(EMPTY_PLAN); setCreateOpen(true); }}><Plus data-icon="start" />新增待开仓股票</Button></div>
+          <div><p className="m-0 text-sm text-foreground-muted">记录关注股票及计划开仓位置；实际建仓后可一键转入仓位管理。目标价状态仅比较最近一次报价与计划价格，不代表买入建议；请结合报价时间核对。距目标价基于最近报价，差额为报价减目标价，百分比以目标价为基准，并非收益率。</p></div>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" aria-disabled={marketRefreshing} aria-busy={marketRefreshing} onClick={refreshMarketData}>{marketRefreshing ? '正在刷新…' : '刷新美股行情'}</Button><Button onClick={() => { setInput(EMPTY_PLAN); setCreateOpen(true); }}><Plus data-icon="start" />新增待开仓股票</Button></div>
         </div>
-        {loading ? <p className="text-foreground-muted">正在加载待开仓股票…</p> : plans.length ? (
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <Field>
+            <FieldLabel htmlFor="entry-plan-status-filter">状态筛选</FieldLabel>
+            <Select items={STATUS_FILTER_LABEL} value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger id="entry-plan-status-filter" aria-label="目标价状态筛选"><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(STATUS_FILTER_LABEL).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="entry-plan-distance-sort">排序</FieldLabel>
+            <Select items={DISTANCE_SORT_LABEL} value={distanceSort} onValueChange={setDistanceSort}>
+              <SelectTrigger id="entry-plan-distance-sort" aria-label="目标距离排序"><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(DISTANCE_SORT_LABEL).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+            </Select>
+          </Field>
+          {!loading && <p className="m-0 text-sm text-foreground-muted" role="status" aria-atomic="true">显示 {visiblePlans.length} / {plans.length} 只</p>}
+        </div>
+        {loading ? <p className="text-foreground-muted">正在加载待开仓股票…</p> : visiblePlans.length ? (
+          <div className="overflow-x-auto">
           <Table hoverableRows>
-            <TableHeader><TableRow><TableHead>代码</TableHead><TableHead>开仓位置</TableHead><TableHead>当前市价</TableHead><TableHead>开仓状态</TableHead><TableHead>市盈率（TTM）</TableHead><TableHead>前瞻市盈率</TableHead><TableHead>目标仓位</TableHead><TableHead>备注</TableHead><TableHead className="w-[14rem] whitespace-nowrap text-center">操作</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>代码</TableHead><TableHead>开仓位置</TableHead><TableHead>当前市价</TableHead><TableHead className="whitespace-nowrap">目标价状态<div className="text-xs font-normal text-foreground-muted">距目标价（最近报价）</div></TableHead><TableHead>市盈率（TTM）</TableHead><TableHead>前瞻市盈率</TableHead><TableHead>目标仓位</TableHead><TableHead>备注</TableHead><TableHead className="w-[14rem] whitespace-nowrap text-center">操作</TableHead></TableRow></TableHeader>
             <TableBody>
-              {plans.map((plan) => {
+              {visiblePlans.map((plan) => {
                 const quote = marketData[plan.id];
+                const distance = getEntryPriceDistance(quote?.currentPrice, plan.entryPrice);
                 const forwardPEColor = quote?.forwardPE > 30 ? 'var(--loss)' : quote?.forwardPE < 30 ? 'var(--profit)' : undefined;
                 return <TableRow key={plan.id}>
                   <TableCell><div className="flex flex-wrap items-center gap-1.5"><span className="font-medium">{plan.symbol}</span><Badge variant="outline" size="sm">{MARKET_LABEL[plan.market] || plan.market}</Badge></div>{plan.name && <div className="text-xs text-foreground-muted">{plan.name}</div>}</TableCell>
-                  <TableCell className="font-medium tabular-nums"><AnimatedMoney value={plan.entryPrice} market={plan.market} /></TableCell>
-                  <TableCell className="tabular-nums">{quote?.currentPrice ? <><div><AnimatedMoney value={quote.currentPrice} market={plan.market} /></div>{quote.priceUpdatedAt && <div className="text-xs text-foreground-muted">{new Date(quote.priceUpdatedAt).toLocaleString('zh-CN', { hour12: false })}</div>}</> : '—'}</TableCell>
-                  <TableCell>{quote?.status === 'openable' ? <span className="font-medium" style={{ color: 'var(--profit)' }}>可开仓</span> : quote?.status === 'waiting' ? <span className="font-medium" style={{ color: 'var(--loss)' }}>等待回落</span> : <span className="text-foreground-muted" title={quote?.error || quote?.skipped || quote?.valuationError || ''}>—</span>}</TableCell>
-                  <TableCell className="tabular-nums"><AnimatedMultiple value={quote?.trailingPE} /></TableCell>
+                  <TableCell className="font-medium tabular-nums">{Number.isFinite(plan.entryPrice) && plan.entryPrice > 0 ? <AnimatedMoney value={plan.entryPrice} market={plan.market} /> : '—'}</TableCell>
+                  <TableCell className="min-w-44 tabular-nums">{Number.isFinite(quote?.currentPrice) && quote.currentPrice > 0 ? <><div><AnimatedMoney value={quote.currentPrice} market={plan.market} /></div>{quote.priceUpdatedAt && <div className="text-xs text-foreground-muted">{new Date(quote.priceUpdatedAt).toLocaleString('zh-CN', { hour12: false })}</div>}</> : '—'}
+                    {quote?.error && <div role="status" className="text-xs text-foreground-intense" title={quote.error}>报价刷新失败 · {Number.isFinite(quote.currentPrice) && quote.currentPrice > 0 ? '保留旧报价' : '暂无成功报价'}</div>}
+                    {quote?.cacheError && <div role="status" className="text-xs text-foreground-intense" title={quote.cacheError}>最近刷新异常 · 缓存值（错误类型未区分）</div>}
+                    {quote?.skipped && <div className="text-xs text-foreground-muted">{quote.skipped}</div>}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {distance ? <>
+                      <div>{distance.direction !== 'above' ? <span className="font-medium" style={{ color: 'var(--profit)' }}>已到目标价</span> : <span className="font-medium" style={{ color: 'var(--loss)' }}>等待回落</span>}</div>
+                      <div className="flex items-center gap-1.5 text-xs text-foreground-muted"><span>{distance.direction === 'above' ? '高于目标' : distance.direction === 'below' ? '低于目标' : '已到目标'}</span><span className="tabular-nums">{formatMoney(Math.abs(distance.difference), plan.market)}（{Math.abs(distance.percent).toFixed(2)}%）</span></div>
+                    </> : <span className="text-foreground-muted" title={quote?.error || quote?.skipped || quote?.valuationError || ''}>—</span>}
+                  </TableCell>
+                  <TableCell className="min-w-44 tabular-nums"><AnimatedMultiple value={quote?.trailingPE} />
+                    {(quote?.valuationError || quote?.error) && <div role="status" className="text-xs text-foreground-intense" title={quote.valuationError || quote.error}>{quote.valuationError ? '估值刷新失败' : '本次未更新估值'} · {Number.isFinite(quote.trailingPE) || Number.isFinite(quote.forwardPE) ? '保留旧估值' : '暂无成功估值'}{quote.valuationUpdatedAt && <div className="text-foreground-muted">{new Date(quote.valuationUpdatedAt).toLocaleString('zh-CN', { hour12: false })}</div>}</div>}
+                  </TableCell>
                   <TableCell className="font-medium tabular-nums" style={{ color: forwardPEColor }} title={quote?.valuationError || ''}><AnimatedMultiple value={quote?.forwardPE} /></TableCell>
                   <TableCell className="tabular-nums">{plan.targetPercent === null || plan.targetPercent === undefined ? '—' : <NumberRoller value={plan.targetPercent} format={(number) => `${number}%`} />}</TableCell>
                   <TableCell className="max-w-56 truncate text-foreground-muted" title={plan.notes}>{plan.notes || '—'}</TableCell>
@@ -191,7 +232,8 @@ function StockEntryPlansPage() {
               })}
             </TableBody>
           </Table>
-        ) : <Empty description="暂无待开仓股票，点击「新增待开仓股票」开始维护" />}
+          </div>
+        ) : plans.length ? <div><Empty description="当前筛选条件下没有待开仓股票，可切换状态筛选查看其他记录" /><Button variant="outline" onClick={() => setStatusFilter('all')}>查看全部</Button></div> : <Empty description="暂无待开仓股票，点击「新增待开仓股票」开始维护" />}
       </SectionCard>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="sm:w-110"><DialogHeader><DialogTitle>新增待开仓股票</DialogTitle><DialogDescription>记录预期开仓位置和目标仓位；此处不会创建真实持仓。</DialogDescription></DialogHeader><DialogBody><EntryPlanForm value={input} onChange={setInput} symbols={symbols} symbolListId="create-entry-plan-symbols" /></DialogBody><DialogFooter><DialogClose render={<Button variant="soft">取消</Button>} /><LoadingButton loading={saving} disabled={!input.symbol.trim() || !input.name.trim()} onClick={create}>保存</LoadingButton></DialogFooter></DialogContent></Dialog>

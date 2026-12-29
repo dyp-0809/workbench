@@ -34,13 +34,13 @@ const MAGNIFICENT_SEVEN_CHARTS = [
   { symbol: 'TSLA', title: 'TSLA · Tesla', description: '电动车、储能与高波动成长资产。' }
 ];
 
-const UPCOMING_EARNINGS_CHARTS = [
+const FOCUS_STOCK_CHARTS = [
   { symbol: 'NVDA', title: 'NVDA · 英伟达', description: 'AI 算力龙头，重点观察财报前后的价格变化。' },
   { symbol: 'CRM', title: 'CRM · Salesforce', description: '企业软件与 AI 应用商业化代表。' },
   { symbol: 'CRWD', title: 'CRWD · CrowdStrike', description: '网络安全行业代表。' }
 ];
 
-const ALL_MARKET_CHARTS = [...MARKET_COLUMNS.flatMap((column) => column.charts), ...UPCOMING_EARNINGS_CHARTS, ...MAGNIFICENT_SEVEN_CHARTS];
+const ALL_MARKET_CHARTS = [...MARKET_COLUMNS.flatMap((column) => column.charts), ...FOCUS_STOCK_CHARTS, ...MAGNIFICENT_SEVEN_CHARTS];
 
 function MarketGauge({ quote }) {
   const changePercent = Number(quote?.changePercent) || 0;
@@ -200,7 +200,7 @@ function StockMarketPage() {
         <>
           <MarketDashboardSummary quotes={quotes} />
           {MARKET_COLUMNS.map((column) => <MarketSection key={column.title} title={column.title} charts={column.charts} quotes={quotes} columns={3} />)}
-          <MarketSection title="未来一周财报" description="重点标的行情快照，财报日期需结合官方公告核对。" charts={UPCOMING_EARNINGS_CHARTS} quotes={quotes} columns={5} />
+          <MarketSection title="重点关注标的" description="固定关注列表的行情快照，不是财报日历；财报日期请以公司官方公告为准。" charts={FOCUS_STOCK_CHARTS} quotes={quotes} columns={5} />
           <MarketSection title="美股七姐妹" description="跟踪大型科技股的个股走势与行业相对强弱。" charts={MAGNIFICENT_SEVEN_CHARTS} quotes={quotes} columns={5} />
         </>
       )}

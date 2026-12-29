@@ -4,11 +4,13 @@ import { StockPositionsPage } from './StockPositionsPage.jsx';
 import { StockEntryPlansPage } from './StockEntryPlansPage.jsx';
 import { StockMarketPage } from './StockMarketPage.jsx';
 import { StockEventsPage } from './StockEventsPage.jsx';
+import { StockResearchPage } from './StockResearchPage.jsx';
 export const stockModule = {
   id: 'stock',
   name: '股票',
   icon: ChartBar,
   pages: {
+    'stock-research': { name: '持仓研判', path: '/stock/research', icon: ChartBar, Component: StockResearchPage },
     'stock-entry-plans': { name: '待开仓股票', path: '/stock/entry-plans', icon: Database, Component: StockEntryPlansPage },
     'stock-market': { name: '市场', path: '/stock/market', icon: ChartBar, Component: StockMarketPage },
     'stock-events': { name: '重要事件', path: '/stock/events', icon: CalendarEvent, Component: StockEventsPage },
@@ -16,4 +18,4 @@ export const stockModule = {
   }
 };
 
-export { StockStatsPage, StockPositionsPage, StockEntryPlansPage, StockMarketPage, StockEventsPage };
+export { StockStatsPage, StockPositionsPage, StockEntryPlansPage, StockMarketPage, StockEventsPage, StockResearchPage };

@@ -363,7 +363,7 @@ function MenstrualCyclePage() {
           <Button onClick={() => { setInput(createEmptyCycle()); setCreateOpen(true); }}><Plus data-icon="start" />新增经期记录</Button>
         </div>
         {loading ? <p className="text-foreground-muted">正在加载经期记录…</p> : cycles.length ? (
-          <Table hoverableRows>
+          <div className="overflow-x-auto"><Table hoverableRows>
             <TableHeader><TableRow><TableHead>日期</TableHead><TableHead>时长</TableHead><TableHead>经量</TableHead><TableHead>症状</TableHead><TableHead>备注</TableHead><TableHead className="whitespace-nowrap text-center">操作</TableHead></TableRow></TableHeader>
             <TableBody>
               {cycles.map((cycle) => {
@@ -380,7 +380,7 @@ function MenstrualCyclePage() {
                 );
               })}
             </TableBody>
-          </Table>
+          </Table></div>
         ) : <Empty description="暂无经期记录，点击「新增经期记录」开始维护" />}
       </SectionCard>
 
@@ -390,10 +390,10 @@ function MenstrualCyclePage() {
           <Button onClick={() => { setMoodInput({ ...EMPTY_MOOD_LOG, loggedOn: todayDate() }); setMoodLogOpen(true); }}><Plus data-icon="start" />记录情绪</Button>
         </div>
         {loading ? <p className="text-foreground-muted">正在加载情绪记录…</p> : moodLogs.length ? (
-          <Table hoverableRows>
+          <div className="overflow-x-auto"><Table hoverableRows>
             <TableHeader><TableRow><TableHead>日期</TableHead><TableHead>情绪</TableHead><TableHead>备注</TableHead><TableHead className="whitespace-nowrap text-center">操作</TableHead></TableRow></TableHeader>
             <TableBody>{moodLogs.map((moodLog) => <TableRow key={moodLog.id}><TableCell className="font-medium tabular-nums">{moodLog.loggedOn}</TableCell><TableCell><Badge variant="outline" size="sm">{MOOD_LABELS[moodLog.mood]}</Badge></TableCell><TableCell className="max-w-96 whitespace-normal text-foreground-muted">{moodLog.notes || '—'}</TableCell><TableCell className="whitespace-nowrap text-center"><div className="flex justify-center gap-1"><Button size="sm" variant="outline" onClick={() => openEditMoodLog(moodLog)}>编辑</Button><AlertDialog><AlertDialogTrigger render={<Button size="sm" variant="destructive">删除</Button>} /><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>删除这条情绪记录？</AlertDialogTitle></AlertDialogHeader><AlertDialogFooter><AlertDialogClose render={<Button variant="soft">取消</Button>} /><AlertDialogClose render={<Button variant="destructive" onClick={() => removeMoodLog(moodLog.id)}>删除</Button>} /></AlertDialogFooter></AlertDialogContent></AlertDialog></div></TableCell></TableRow>)}</TableBody>
-          </Table>
+          </Table></div>
         ) : <Empty description="暂无情绪记录，点击「记录情绪」开始追踪" />}
       </SectionCard>
 

@@ -134,7 +134,7 @@ function ExpiringItemsPage({ focusId = null, command }) {
         <p className="text-sm text-foreground-muted">Bark 通知：{bark ? (bark.configured ? '已配置' : '未配置，请在设置页配置') : '检查中…'}</p>
       </div>
       {loading ? <p className="text-foreground-muted">正在加载到期项…</p> : items.length ? (
-        <Table hoverableRows>
+        <div className="overflow-x-auto"><Table hoverableRows>
           <TableHeader>
             <TableRow><TableHead>项目</TableHead><TableHead>模式</TableHead><TableHead>周期 / 提前</TableHead><TableHead>到期时间</TableHead><TableHead>状态</TableHead><TableHead>操作</TableHead></TableRow>
           </TableHeader>
@@ -173,7 +173,7 @@ function ExpiringItemsPage({ focusId = null, command }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </Table></div>
       ) : <Empty description="没有到期项" />}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

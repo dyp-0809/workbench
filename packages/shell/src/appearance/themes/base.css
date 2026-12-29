@@ -50,3 +50,15 @@
 :root[data-theme] { --positiveTrack: rgb(220 252 231); --negativeTrack: rgb(254 226 226); }
 :root.dark[data-theme] { --positiveTrack: rgb(23 84 65); --negativeTrack: rgb(98 48 57); }
 :root { --panel-radius: 1.125rem; }
+:root[data-theme] {
+  --chartSecondary: rgb(106 92 176);
+  --chartThird: rgb(188 103 38);
+  --chartFourth: rgb(177 69 113);
+  --background-strong: color-mix(in srgb, var(--quiet) 26%, var(--surface));
+  --foreground-subtle: var(--quiet);
+}
+:root.dark[data-theme] {
+  --chartSecondary: rgb(195 174 255);
+  --chartThird: rgb(251 186 121);
+  --chartFourth: rgb(250 153 188);
+}

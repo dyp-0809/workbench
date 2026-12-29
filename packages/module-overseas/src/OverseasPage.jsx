@@ -70,7 +70,7 @@ function ItemActions({ item, onEdit, onDelete }) {
 
 function LaneHeader({ Icon, title, description, count, onCreate }) {
   return <header className="mb-5 flex items-start justify-between gap-4">
-    <div className="flex min-w-0 items-start gap-3"><Icon aria-hidden="true" className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0"><h3 className="text-base font-semibold text-foreground-intense">{title}</h3><p className="mt-1 text-sm leading-5 text-foreground-muted">{description}</p></div></div>
+    <div className="flex min-w-0 items-start gap-3"><Icon aria-hidden="true" className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0"><h3 className="section-heading text-foreground-intense">{title}</h3><p className="mt-1 text-sm leading-5 text-foreground-muted">{description}</p></div></div>
     <Button size="sm" variant="outline" onClick={onCreate}><Plus aria-hidden="true" data-icon="start" />新增</Button>
   </header>;
 }

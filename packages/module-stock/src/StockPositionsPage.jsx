@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from '@appica/ui-react/tabs';
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogFooter, AlertDialogClose } from '@appica/ui-react/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogClose } from '@appica/ui-react/dialog';
 import { Plus, SortAscending, SortDescending } from '@appica/icons-react';
-import { api, SectionCard, Empty, LoadingButton, Chart, donutOption, NumberRoller } from '@personal-workbench/core';
+import { api, SectionCard, Empty, LoadingButton, Chart, useChartColors, donutOption, NumberRoller } from '@personal-workbench/core';
 import { StockStatsPage } from './StockStatsPage.jsx';
 
 const MARKET_LABEL = { US: '美股', HK: '港股', CN: 'A 股', CRYPTO: '加密货币' };
@@ -265,9 +265,11 @@ function StockPositionsPage({ command }) {
     { name: '持仓', value: Math.max(Math.round(totalMarketValue), 0), percent: investedPercent },
     { name: '现金', value: Math.max(Math.round(cash), 0), percent: cashPercent }
   ], [totalMarketValue, cash, investedPercent, cashPercent]);
-  const chartOption = useMemo(() => donutOption(allocationData, ['#16a34a', '#7665ff'], {
+  const colors = useChartColors();
+  const chartOption = useMemo(() => donutOption(allocationData, [colors.brand, colors.chartSecondary], {
+    labelColor: colors.quiet,
     legendFormatter: (item) => `${item.name} ${formatMoney(item.value, market)} (${formatPercent(item.percent)})`
-  }), [allocationData, market]);
+  }), [allocationData, market, colors]);
   const allocationDeviations = useMemo(() => marketPositions
     .filter((item) => item.targetPercent !== null && item.targetPercent !== undefined)
     .map((item) => {
@@ -552,7 +554,7 @@ function StockPositionsPage({ command }) {
             {overviewPanel === 'allocation' && (allocationDeviations.length ? <div className="flex flex-col gap-4">{allocationDeviations.map(({ item, currentPercent }) => <AllocationDeviation key={item.id} item={item} currentPercent={currentPercent} />)}</div> : <Empty description="暂无已设目标仓位的持仓。" />)}
             {overviewPanel === 'deposits' && <><div className="mb-4 grid grid-cols-2 gap-4 border-b border-border pb-4"><AssetMetric label="初始资金"><AnimatedMoney value={marketTotalAssets} market={market} /></AssetMetric><AssetMetric label="累计入金"><AnimatedMoney value={totalDeposits} market={market} /></AssetMetric></div><Table hoverableRows><TableHeader><TableRow><TableHead>来源</TableHead><TableHead className="text-right">金额</TableHead><TableHead>备注</TableHead><TableHead>时间</TableHead></TableRow></TableHeader><TableBody><TableRow><TableCell><Badge variant="outline" size="sm">初始资金</Badge></TableCell><TableCell className="text-right font-semibold tabular-nums"><AnimatedMoney value={marketTotalAssets} market={market} /></TableCell><TableCell>账户起始本金</TableCell><TableCell className="whitespace-nowrap text-sm text-foreground-muted">—</TableCell></TableRow>{marketDeposits.map((deposit) => <TableRow key={deposit.id}><TableCell><Badge variant="outline" size="sm">入金</Badge></TableCell><TableCell className="text-right font-semibold tabular-nums"><AnimatedMoney value={deposit.amount} market={market} /></TableCell><TableCell>{deposit.notes || '—'}</TableCell><TableCell className="whitespace-nowrap text-sm">{new Date(deposit.createdAt).toLocaleString('zh-CN', { hour12: false })}</TableCell></TableRow>)}</TableBody></Table></>}
             {overviewPanel === 'sold' && (marketSoldPositions.length ? (
-              <Table hoverableRows>
+              <div className="overflow-x-auto"><Table hoverableRows>
                 <TableHeader><TableRow><TableHead>资产</TableHead><TableHead className="text-right">数量</TableHead><TableHead className="text-right">成本 / 卖出</TableHead><TableHead className="text-right">实现盈亏</TableHead><TableHead>卖出时间</TableHead></TableRow></TableHeader>
                 <TableBody>{marketSoldPositions.map((item) => <TableRow key={item.id}>
                   <TableCell><div className="font-medium">{item.symbol}</div><div className="text-xs text-foreground-muted">{item.name || '—'}</div></TableCell>
@@ -561,7 +563,7 @@ function StockPositionsPage({ command }) {
                   <TableCell className="text-right font-semibold tabular-nums" style={{ color: item.realizedPnl >= 0 ? 'var(--profit)' : 'var(--loss)' }}>{formatMoney(item.realizedPnl, item.assetType === 'crypto' ? 'CRYPTO' : item.market)}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{new Date(item.soldAt).toLocaleString('zh-CN', { hour12: false })}</TableCell>
                 </TableRow>)}</TableBody>
-              </Table>
+              </Table></div>
             ) : <Empty description="暂无卖出记录。" />)}
           </DialogBody>
           <DialogFooter>

@@ -560,10 +560,6 @@ body {
 .ai-page-title {
   margin: 9px 0 7px;
   color: var(--foreground-intense);
-  font-size: clamp(28px, 3vw, 42px);
-  font-weight: 760;
-  letter-spacing: -.055em;
-  line-height: 1.05;
   text-wrap: balance;
 }
 
@@ -664,9 +660,6 @@ body {
 .ai-results-heading h3 {
   margin: 6px 0 0;
   color: var(--foreground-intense);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -.02em;
 }
 
 .ai-result-count {
@@ -1311,7 +1304,7 @@ body {
   contain-intrinsic-size: 280px;
 }
 .ai-overview-page {
-  --ai-overview-gap: 14px;
+  --ai-overview-gap: var(--space);
 }
 
 .ai-overview-hero {
@@ -1473,9 +1466,6 @@ body {
 .ai-overview-card-heading h3 {
   margin: 6px 0 0;
   color: var(--foreground-intense);
-  font-size: 18px;
-  font-weight: 720;
-  letter-spacing: -.025em;
 }
 
 .ai-overview-quick-grid {
@@ -1946,10 +1936,6 @@ body {
 .x-daily-tweets-hero h1 {
   margin: 8px 0 6px;
   color: var(--foreground-intense);
-  font-size: clamp(30px, 3vw, 44px);
-  font-weight: 760;
-  letter-spacing: -.055em;
-  line-height: 1.05;
   text-wrap: balance;
 }
 
@@ -2086,9 +2072,6 @@ body {
 .x-daily-tweets-section-heading h2 {
   margin: 6px 0 0;
   color: var(--foreground-intense);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -.02em;
 }
 
 .x-daily-tweets-settings-heading {
@@ -2655,9 +2638,6 @@ body {
     padding-bottom: 22px;
   }
 
-  .x-daily-tweets-hero h1 {
-    font-size: 30px;
-  }
 
   .x-daily-tweets-hero p {
     font-size: 13px;

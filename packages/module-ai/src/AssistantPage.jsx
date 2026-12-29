@@ -55,7 +55,7 @@ export default function AssistantPage({ modes, draft, update, navigate }) {
   return <div className="grid gap-5 pb-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0 break-words">
-        <h2 className="m-0 text-lg font-medium">{status?.configured ? status.model : status ? '尚未连接可用模型' : '正在读取配置…'}</h2>
+        <h2 className="section-heading m-0">{status?.configured ? status.model : status ? '尚未连接可用模型' : '正在读取配置…'}</h2>
         <p className="m-0 text-sm text-foreground-muted">{status?.configured ? status.origin : '支持 HTTPS 模型服务和本机 HTTP 服务'}</p>
       </div>
       <Button variant="outline" onClick={() => navigate('settings', null, { section: 'model' })}>模型设置</Button>

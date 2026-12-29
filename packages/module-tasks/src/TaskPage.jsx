@@ -67,7 +67,7 @@ function TaskPage({ focusId = null, command }) {
         </Select>
       </div>
       {loading ? <p className="text-foreground-muted">正在加载待办…</p> : tasks.length ? (
-        <Table hoverableRows>
+        <div className="overflow-x-auto"><Table hoverableRows>
           <TableHeader>
             <TableRow><TableHead>标题</TableHead><TableHead>分类</TableHead><TableHead>截止</TableHead><TableHead>操作</TableHead></TableRow>
           </TableHeader>
@@ -109,7 +109,7 @@ function TaskPage({ focusId = null, command }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </Table></div>
       ) : <Empty description={status === 'completed' ? '没有已完成待办' : '没有待办'} />}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

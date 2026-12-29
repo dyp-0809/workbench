@@ -5,6 +5,8 @@ import './themes/base.css';
 import './themes/mountain.css';
 import './density.css';
 import './layout.css';
+import './components.css';
+import { ChartColors } from '@personal-workbench/core';
 
 const Context = createContext(null);
 export const useAppearance = () => useContext(Context);
@@ -23,6 +25,8 @@ export function AppearanceProvider({ children }) {
     root.style.colorScheme = mode;
   }, [active]);
 
+  const colors = usePalette(active.theme, active.mode);
+
   function save(value) {
     setTemporary(!persist(value));
     setSaved(value);
@@ -32,7 +36,7 @@ export function AppearanceProvider({ children }) {
     save({ ...saved, mode: typeof next === 'function' ? next(saved.mode) : next });
   }
   return <Context.Provider value={{ theme: active.theme, themeMode: active.mode, setThemeMode, openAppearance: () => setPreview(saved) }}>
-    {children}
+    <ChartColors value={colors}>{children}</ChartColors>
     {preview && <Panel value={preview} change={setPreview} save={save} />}
     {temporary && <button className="appearance-warning" onClick={() => setTemporary(false)}>浏览器无法保存外观，本次会话仍可使用。关闭</button>}
   </Context.Provider>;
@@ -58,12 +62,11 @@ function Panel({ value, change, save }) {
 }
 
 // Canvas cannot resolve CSS custom properties. Read the applied palette after layout.
-export function useChartColors() {
-  const { theme, themeMode } = useAppearance();
+function usePalette(theme, themeMode) {
   const [colors, setColors] = useState({});
   useEffect(() => {
     const style = getComputedStyle(document.documentElement);
-    const keys = ['profit', 'loss', 'quiet', 'line', 'brand', 'negativeTrack', 'positiveTrack'];
+    const keys = ['profit', 'loss', 'quiet', 'line', 'brand', 'negativeTrack', 'positiveTrack', 'chartSecondary', 'chartThird', 'chartFourth'];
     setColors(Object.fromEntries(keys.map(key => [key, style.getPropertyValue('--' + key).trim()])));
   }, [theme, themeMode]);
   return colors;

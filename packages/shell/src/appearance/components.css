@@ -1,0 +1,136 @@
+/* Shared by the shell and Appica portals mounted outside .workspace. */
+:root {
+  --page-type: 600 1.625rem/2.25rem var(--font-ui);
+  --section-type: 600 1.25rem/1.875rem var(--font-ui);
+  --control-type: 500 .875rem/1.25rem var(--font-ui);
+  --caption-size: .8125rem;
+  --control-height: 2.5rem;
+  --small-height: 2.25rem;
+  --cell-x: 1rem;
+  --cell-y: .5rem;
+  --form-gap: 1rem;
+}
+:root[data-density="tight"] {
+  --control-height: 2.25rem;
+  --small-height: 2rem;
+  --cell-x: .75rem;
+  --cell-y: .375rem;
+  --form-gap: .75rem;
+}
+
+.workspace .page-header h1, .ai-page-title, .x-daily-tweets-hero h1 {
+  font: var(--page-type);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+[data-slot="card-title"], .section-heading,
+.ai-control-heading h3, .ai-results-heading h3, .ai-overview-card-heading h3,
+.x-daily-tweets-section-heading h2 {
+  font: var(--section-type);
+  letter-spacing: normal;
+}
+.section-row { margin-top: var(--space); }
+.dashboard-scroll > :is(.grid,.flex-col):is(.gap-4,.gap-5,.gap-6),
+.settings-layout, .ai-page-shell, .x-daily-tweets-page { gap: var(--space); }
+.ai-page-shell, .x-daily-tweets-page { padding: 0 0 var(--space); }
+.ai-page-hero, .x-daily-tweets-hero { padding: 0 0 var(--space); }
+.ai-page-hero-action { min-height: var(--control-height); }
+.x-daily-tweets-results { padding: var(--inset); }
+.system-center, .system-center > .grid { gap: var(--space); }
+[data-slot="number-field"] :is([data-slot="number-field-decrement"],[data-slot="number-field-increment"],[data-slot="number-field-input"]) {
+  height: calc(var(--control-height) - .25rem);
+}
+:is(.ai-control-card,.ai-overview-card,.ai-short-prompt-section,.x-daily-tweets-compose,.x-daily-tweets-settings-card)[data-inset] > [data-slot="card-content"] {
+  padding: var(--inset);
+  gap: var(--form-gap);
+}
+:is(.ai-eyebrow,.ai-panel-kicker,.x-daily-tweets-eyebrow,.x-daily-tweets-kicker) {
+  font-size: var(--caption-size);
+  letter-spacing: .06em;
+  font-weight: 600;
+}
+
+/* Only standard size variants. Icon controls, tabs and calendar cells have their own geometry. */
+:is([data-slot="button"],[data-slot="dialog-close"],[data-slot="alert-dialog-close"],[data-slot="alert-dialog-trigger"],[data-slot="dialog-trigger"],.action-link):is(.h-8,.h-10):not([class*="dashboard-"]) {
+  font: var(--control-type);
+  border-radius: var(--radius-md);
+  height: var(--control-height);
+}
+:is([data-slot="button"],[data-slot="alert-dialog-trigger"],[data-slot="dialog-trigger"]).h-8:not([class*="dashboard-"]) {
+  height: var(--small-height);
+  padding-inline: .875rem;
+}
+:is([data-slot="input-wrapper"],[data-slot="autocomplete-input"],[data-slot="date-picker"],[data-slot="select-trigger"],[data-slot="input"]).h-10 {
+  height: var(--control-height);
+  border-radius: var(--radius-md);
+}
+:is([data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"],[data-slot="field-label"]) {
+  font-size: .875rem;
+  line-height: 1.5;
+}
+[data-slot="field-label"] { font-weight: 500; }
+:is([data-slot="select-content"],[data-slot="popover-popup"],[data-slot="menu-popup"]) {
+  background-color: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+[data-slot="table"] {
+  background-color: var(--surface);
+  border-color: var(--line);
+  font-size: .875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot="table"] :is(th,td) { padding: var(--cell-y) var(--cell-x); vertical-align: middle; }
+[data-slot="table"] thead th {
+  background-color: var(--canvas);
+  color: var(--quiet);
+  font-weight: 600;
+  height: var(--control-height);
+}
+[data-slot="table"] tbody td { height: var(--row-height); border-color: var(--line); }
+[data-slot="table"] tbody tr:not([data-highlighted]):is(:hover,:focus-within) {
+  background-color: var(--tint);
+}
+
+:is([data-slot="dialog-popup"],[data-slot="alert-dialog-popup"]) {
+  border-radius: var(--panel-radius);
+  color: var(--ink);
+}
+:is([data-slot="dialog-content"],[data-slot="alert-dialog-content"]) {
+  background-color: var(--surface);
+  border-radius: var(--radius-lg);
+}
+:is([data-slot="dialog-header"],[data-slot="alert-dialog-header"]) {
+  padding: var(--inset) var(--inset) var(--form-gap);
+  padding-inline-end: max(3.5rem,var(--inset));
+  gap: .375rem;
+  overflow-wrap: anywhere;
+}
+:is([data-slot="dialog-title"],[data-slot="alert-dialog-title"]) { font: var(--section-type); color: var(--ink); }
+:is([data-slot="dialog-description"],[data-slot="alert-dialog-description"]) { color: var(--quiet); font-size: .875rem; line-height: 1.5; }
+:is([data-slot="dialog-body"],[data-slot="alert-dialog-body"]) {
+  padding-inline: var(--inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-slot="dialog-body"].gap-4, [data-slot="dialog-body"] > :is(form,.flex-col).gap-4 { gap: var(--form-gap); }
+:is([data-slot="dialog-footer"],[data-slot="alert-dialog-footer"]) {
+  padding: var(--form-gap) var(--inset) var(--inset);
+  flex-shrink: 0;
+  gap: .75rem;
+}
+:is([role="dialog"],[role="alertdialog"]) :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+@media (max-width: 520px) {
+  [data-slot="table"] :is(th,td) { padding-inline: .5rem; }
+  .workspace .dashboard-scroll .grid.grid-cols-24 { column-gap: 2vw; }
+}
+
+.market-summary, .market-grid, .quote-prices { display: grid; gap: var(--space); }
+.market-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.market-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.quote-prices { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }

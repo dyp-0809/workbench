@@ -5,7 +5,7 @@ import GripVertical from 'lucide-react/dist/esm/icons/grip-vertical.mjs';
 import { createElement, lazy, Suspense, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { AppearanceProvider, useAppearance, useChartColors } from './appearance/Appearance.jsx';
+import { AppearanceProvider, useAppearance } from './appearance/Appearance.jsx';
 import { NavigationFrame } from './appearance/NavigationFrame.jsx';
 import { useToastManager, ToastProvider, Toaster } from '@appica/ui-react/toast';
 import { dashboardViewModel, calendarWeek, localDateKey, calendarDateKey, sortUpcomingItems, promptIdentity, promptIndexForId } from './dashboardViewModel.js';
@@ -30,7 +30,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { LayoutGrid, LayoutDashboard, Book, FileText, Database, Settings, Bolt, ChevronRight, CircleCheckFilled, CircleXFilled, Copy, ChartBar, Home, Checklist, Alarm, BrandX, Box, History, Palette, ChartPie, ChartCandle, ChartLine, Target, Wallet, Archive, Books, CalendarEvent } from '@appica/icons-react';
 
 // Core 共享能力
-import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQUEST_END_EVENT, API_REQUEST_ERROR_EVENT, formatBytes, Chart, donutOption, Empty, SectionCard, DescriptionList, Metric, NumberRoller, PasswordInput, LoadingButton, LoadBoundary } from '@personal-workbench/core';
+import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQUEST_END_EVENT, API_REQUEST_ERROR_EVENT, formatBytes, Chart, useChartColors, Empty, SectionCard, DescriptionList, Metric, NumberRoller, PasswordInput, LoadingButton, LoadBoundary } from '@personal-workbench/core';
 
 import { defaultNavigationGroups, GROUP_KEYS, PAGE_PATHS, pageFromPath, pageLabels, registry } from './moduleRegistry.js';
 import { modes, readPreferences, visibleGroups } from './preferences.js';
@@ -125,6 +125,7 @@ function PageHeading({ page, dashboard, pageTitle, settingsSection, name }) {
 
 function AppInner() {
   const { setThemeMode, openAppearance } = useAppearance();
+  const palette = useChartColors();
   const [menuOpen, setMenuOpen] = useState(false);
   const toast = useToastManager();
   const [preferences, setPreferences] = useState(readPreferences);
@@ -403,7 +404,7 @@ function AppInner() {
       </NavigationFrame>
       <main className="relative min-w-0 flex-1 flex flex-col px-14 py-11">
         <Toolbar onMenu={() => setMenuOpen(true)} pageTitle={pageTitle} onSearch={() => setSearchOpen(true)} onBackup={() => setBackupOpen(true)} />
-        <header hidden={page === 'dashboard-v2' && !pendingRequestIds.size} className={`page-header shrink-0 ${page.startsWith('ai-') || page === 'daily-tweets' ? 'page-header-ai' : ''}`}>
+        <header hidden={page === 'dashboard-v2' && !pendingRequestIds.size} className={`page-header shrink-0 ${['ai-overview', 'ai-skills', 'ai-prompts', 'daily-tweets'].includes(page) ? 'page-header-ai' : ''}`}>
           {page !== 'dashboard-v2' && <PageHeading name={preferences.name} page={page} dashboard={dashboard} pageTitle={pageTitle} settingsSection={settingsSection} />}
           {pendingRequestIds.size > 0 && (
             <div className="page-header-actions flex items-center gap-2">
@@ -572,7 +573,7 @@ function AppInner() {
                         </div>
                         <div className="col-span-24 xl:col-span-11">
                           <div className="font-medium">占用空间</div>
-                          <Chart option={{ grid: { top: 8, right: 56, bottom: 8, left: 88 }, xAxis: { type: 'value', axisLabel: { formatter: (value) => formatBytes(value) }, splitLine: { lineStyle: { color: 'rgba(130,140,190,.16)' } } }, yAxis: { type: 'category', data: dashboard.storageBreakdown.map((item) => item.label), axisLine: { show: false }, axisTick: { show: false } }, series: [{ type: 'bar', data: dashboard.storageBreakdown.map((item) => item.bytes), barWidth: 16, itemStyle: { borderRadius: [0, 8, 8, 0], color: '#7567ff' }, label: { show: true, position: 'right', formatter: (params) => formatBytes(params.value) } }] }} height={150} />
+                          <Chart option={{ textStyle: { color: palette.quiet }, grid: { top: 8, right: 56, bottom: 8, left: 88 }, xAxis: { type: 'value', axisLabel: { formatter: (value) => formatBytes(value) }, splitLine: { lineStyle: { color: palette.line } } }, yAxis: { type: 'category', data: dashboard.storageBreakdown.map((item) => item.label), axisLine: { show: false }, axisTick: { show: false } }, series: [{ type: 'bar', data: dashboard.storageBreakdown.map((item) => item.bytes), barWidth: 16, itemStyle: { borderRadius: [0, 8, 8, 0], color: palette.brand }, label: { show: true, position: 'right', formatter: (params) => formatBytes(params.value) } }] }} height={150} />
                         </div>
                       </div>
                     </SectionCard>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button } from '@appica/ui-react/button';
+import { Button, buttonVariants } from '@appica/ui-react/button';
 import { Input } from '@appica/ui-react/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogClose } from '@appica/ui-react/dialog';
 import { Badge } from '@appica/ui-react/badge';
-import { api, Chart, Empty, LoadingButton, NumberRoller, SectionCard } from '@personal-workbench/core';
+import { api, Chart, useChartColors, Empty, LoadingButton, NumberRoller, SectionCard } from '@personal-workbench/core';
 
 const MARKET_COLUMNS = [
   {
@@ -45,17 +45,18 @@ const ALL_MARKET_CHARTS = [...MARKET_COLUMNS.flatMap((column) => column.charts),
 function MarketGauge({ quote }) {
   const changePercent = Number(quote?.changePercent) || 0;
   const positive = changePercent >= 0;
-  const color = positive ? '#16a34a' : '#dc2626';
+  const colors = useChartColors();
+  const color = positive ? colors.profit : colors.loss;
   const option = {
     animation: false,
     series: [{
       type: 'gauge', min: -10, max: 10, startAngle: 210, endAngle: -30, center: ['50%', '58%'], radius: '92%',
       pointer: { show: true, length: '62%', width: 5, itemStyle: { color } },
       progress: { show: true, width: 12, itemStyle: { color } },
-      axisLine: { lineStyle: { width: 12, color: [[0.5, '#fee2e2'], [1, '#dcfce7']] } },
-      axisTick: { distance: -17, splitNumber: 2, lineStyle: { color: '#94a3b8', width: 1 } },
-      splitLine: { distance: -17, length: 7, lineStyle: { color: '#64748b', width: 2 } },
-      axisLabel: { distance: -29, color: '#64748b', fontSize: 10, formatter: (value) => value === -10 ? '下跌' : value === 10 ? '上涨' : '' },
+      axisLine: { lineStyle: { width: 12, color: [[0.5, colors.negativeTrack], [1, colors.positiveTrack]] } },
+      axisTick: { distance: -17, splitNumber: 2, lineStyle: { color: colors.quiet, width: 1 } },
+      splitLine: { distance: -17, length: 7, lineStyle: { color: colors.quiet, width: 2 } },
+      axisLabel: { distance: -29, color: colors.quiet, fontSize: 10, formatter: (value) => value === -10 ? '下跌' : value === 10 ? '上涨' : '' },
       detail: { offsetCenter: [0, '24%'], valueAnimation: false, color, fontSize: 20, fontWeight: 700, formatter: (value) => `${value >= 0 ? '+' : ''}${Number(value).toFixed(2)}%` },
       data: [{ value: Math.max(-10, Math.min(10, changePercent)) }]
     }]
@@ -89,7 +90,7 @@ function FinnhubQuoteCard({ chart, quote }) {
           <>
             <MarketGauge quote={quote} />
             <div className="grid gap-3 rounded-md border border-border bg-background-muted/20 p-4">
-              <div className="grid gap-x-4" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              <div className="quote-prices">
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-foreground-muted">最新价</div>
                   <div className="mt-1 flex items-center whitespace-nowrap text-2xl font-semibold tabular-nums text-foreground-intense"><AnimatedMoney value={quote?.currentPrice} /></div>
@@ -129,21 +130,21 @@ function MarketDashboardSummary({ quotes }) {
     { label: '最强表现', value: strongest ? <span className="text-success-emphasis">{strongest.symbol} <AnimatedSigned value={strongest.changePercent} suffix="%" /></span> : '—', hint: '日内涨跌幅最高' },
     { label: '最弱表现', value: weakest ? <span className="text-error-emphasis">{weakest.symbol} <AnimatedSigned value={weakest.changePercent} suffix="%" /></span> : '—', hint: '日内涨跌幅最低' }
   ];
-  return <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>{metricItems.map((item) => <div key={item.label} className="rounded-lg border border-border bg-background-muted/20 p-4"><div className="text-xs text-foreground-muted">{item.label}</div><div className="mt-2 flex min-h-7 items-center text-xl font-semibold tabular-nums text-foreground-intense">{item.value}</div><div className="mt-1 text-xs text-foreground-muted">{item.hint}</div></div>)}</div>;
+  return <div className="market-summary">{metricItems.map((item) => <div key={item.label} className="rounded-lg border border-border bg-background-muted/20 p-4"><div className="text-xs text-foreground-muted">{item.label}</div><div className="mt-2 flex min-h-7 items-center text-xl font-semibold tabular-nums text-foreground-intense">{item.value}</div><div className="mt-1 text-xs text-foreground-muted">{item.hint}</div></div>)}</div>;
 }
 
 function LoadingDashboard() {
   return <div className="flex flex-col gap-6" aria-live="polite" aria-busy="true"><div className="grid grid-cols-1 gap-4 md:grid-cols-4">{[1, 2, 3, 4].map((item) => <QuoteSkeleton key={item} />)}</div><div className="grid grid-cols-2 gap-6">{[1, 2, 3, 4, 5, 6].map((item) => <QuoteSkeleton key={item} />)}</div><p className="text-center text-sm text-foreground-muted">正在从 Finnhub 加载市场数据…</p></div>;
 }
 
-function MarketSection({ title, description, charts, quotes, columns = 3 }) {
+function MarketSection({ title, description, charts, quotes }) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="text-base font-semibold text-foreground-intense">{title}</h3>
+        <h3 className="section-heading text-foreground-intense">{title}</h3>
         {description && <p className="mt-1 text-sm text-foreground-muted">{description}</p>}
       </div>
-      <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div className="market-grid">
         {charts.map((chart) => <FinnhubQuoteCard key={`${title}-${chart.symbol}`} chart={chart} quote={quotes[chart.symbol]} />)}
       </div>
     </section>
@@ -191,20 +192,20 @@ function StockMarketPage() {
     <div className="flex flex-col gap-6 pb-6">
       <section className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <a className="inline-flex h-10 items-center rounded-md px-3 text-sm font-medium text-white transition-colors hover:opacity-85" style={{ backgroundColor: '#0f172a', color: '#ffffff' }} href="https://cn.tradingview.com/markets/usa/" target="_blank" rel="noopener noreferrer">TradingView 美股</a>
-          <a className="inline-flex h-10 items-center rounded-md px-3 text-sm font-medium text-white transition-colors hover:opacity-85" style={{ backgroundColor: '#2563eb', color: '#ffffff' }} href="https://client.schwab.com/Areas/Access/Login?chinese=y" target="_blank" rel="noopener noreferrer">Schwab 登录</a>
+          <a className={buttonVariants({ variant: 'outline', className: 'action-link' })} href="https://cn.tradingview.com/markets/usa/" target="_blank" rel="noopener noreferrer">TradingView 美股</a>
+          <a className={buttonVariants({ variant: 'outline', className: 'action-link' })} href="https://client.schwab.com/Areas/Access/Login?chinese=y" target="_blank" rel="noopener noreferrer">Schwab 登录</a>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" style={{ borderColor: '#fbbf24', color: '#b45309' }} className="hover:bg-amber-50" onClick={() => setAlertOpen(true)}>预警{triggeredAlerts.length ? ` · ${triggeredAlerts.length}` : ''}</Button>
+          <Button variant="outline" className="text-warning-emphasis" onClick={() => setAlertOpen(true)}>预警{triggeredAlerts.length ? ` · ${triggeredAlerts.length}` : ''}</Button>
           <LoadingButton loading={loading} onClick={load} variant="primary">刷新行情</LoadingButton>
         </div>
       </section>
       {loading ? <LoadingDashboard /> : !Object.keys(quotes).length ? <Empty title="暂无行情数据" description="请先在设置中配置 Finnhub API Key。" /> : (
         <>
           <MarketDashboardSummary quotes={quotes} />
-          {MARKET_COLUMNS.map((column) => <MarketSection key={column.title} title={column.title} charts={column.charts} quotes={quotes} columns={3} />)}
-          <MarketSection title="重点关注标的" description="固定关注列表的行情快照，不是财报日历；财报日期请以公司官方公告为准。" charts={FOCUS_STOCK_CHARTS} quotes={quotes} columns={5} />
-          <MarketSection title="美股七姐妹" description="跟踪大型科技股的个股走势与行业相对强弱。" charts={MAGNIFICENT_SEVEN_CHARTS} quotes={quotes} columns={5} />
+          {MARKET_COLUMNS.map((column) => <MarketSection key={column.title} title={column.title} charts={column.charts} quotes={quotes} />)}
+          <MarketSection title="重点关注标的" description="固定关注列表的行情快照，不是财报日历；财报日期请以公司官方公告为准。" charts={FOCUS_STOCK_CHARTS} quotes={quotes} />
+          <MarketSection title="美股七姐妹" description="跟踪大型科技股的个股走势与行业相对强弱。" charts={MAGNIFICENT_SEVEN_CHARTS} quotes={quotes} />
         </>
       )}
       {lastUpdated && <div className="text-xs text-foreground-muted">最近更新：{new Date(lastUpdated).toLocaleString('zh-CN')}</div>}

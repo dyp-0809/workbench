@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@appica/ui-react/select';
 import { Bolt, FileText } from '@appica/icons-react';
 import dayjs from 'dayjs';
-import { SectionCard, Empty, Metric, Chart, donutOption } from '@personal-workbench/core';
+import { SectionCard, Empty, Metric, Chart, useChartColors } from '@personal-workbench/core';
 
 function AnalyticsPage({ packs, tasks, expiringItems }) {
   const [days, setDays] = useState(30);
@@ -14,9 +14,10 @@ function AnalyticsPage({ packs, tasks, expiringItems }) {
   for (const candidate of packs.flatMap((pack) => pack.candidates)) topicMap.set(candidate.topic || '未分类', (topicMap.get(candidate.topic || '未分类') || 0) + 1);
   const topics = [...topicMap].map(([name, value]) => ({ name, value }));
   const statuses = [{ name: '已逾期', value: expiringItems.filter((item) => item.reminderStatus === 'overdue').length }, { name: '待处理', value: expiringItems.filter((item) => item.reminderStatus === 'due').length }, { name: '正常', value: expiringItems.filter((item) => item.reminderStatus === 'upcoming').length }].filter((item) => item.value);
-  const palette = ['#42d5ff', '#7567ff', '#b46bff', '#ff9c6e'];
-  const lineOption = { grid: { top: 28, right: 12, bottom: 28, left: 32 }, xAxis: { type: 'category', data: daily.map((item) => item.date), axisLine: { show: false }, axisTick: { show: false } }, yAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(130,140,190,.16)' } } }, series: [{ type: 'line', data: daily.map((item) => item.value), smooth: true, showSymbol: false, lineStyle: { color: '#7567ff', width: 3 }, areaStyle: { color: 'rgba(117,103,255,.18)' } }] };
-  const pieOption = (data) => ({ color: palette, tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: '#8993b4' } }, series: [{ type: 'pie', radius: ['54%', '78%'], label: { show: false }, data }] });
+  const colors = useChartColors();
+  const palette = [colors.brand, colors.chartSecondary, colors.chartThird, colors.chartFourth];
+  const lineOption = { textStyle: { color: colors.quiet }, grid: { top: 28, right: 12, bottom: 28, left: 32 }, xAxis: { type: 'category', data: daily.map((item) => item.date), axisLine: { show: false }, axisTick: { show: false } }, yAxis: { type: 'value', splitLine: { lineStyle: { color: colors.line } } }, series: [{ type: 'line', data: daily.map((item) => item.value), smooth: true, showSymbol: false, lineStyle: { color: colors.brand, width: 3 }, areaStyle: { color: colors.brand, opacity: .18 } }] };
+  const pieOption = (data) => ({ color: palette, tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: colors.quiet } }, series: [{ type: 'pie', radius: ['54%', '78%'], label: { show: false }, data }] });
   return (
     <>
       <div className="mb-4 flex items-center gap-3">

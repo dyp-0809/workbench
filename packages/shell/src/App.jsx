@@ -31,6 +31,8 @@ import { api, copyToClipboard, reportApiError, API_REQUEST_START_EVENT, API_REQU
 
 import { loadPageData } from './pageData.js';
 
+const SystemCenter = lazy(() => import('./SystemCenter.jsx'));
+const CommandPalette = lazy(() => import('./CommandPalette.jsx'));
 const TaskPage = lazy(() => import('../../module-tasks/src/TaskPage.jsx').then(m => ({ default: m.TaskPage })));
 const ExpiringItemsPage = lazy(() => import('../../module-expiring/src/ExpiringItemsPage.jsx').then(m => ({ default: m.ExpiringItemsPage })));
 const ContentArchivePage = lazy(() => import('../../module-x/src/XPages.jsx').then(m => ({ default: m.ContentArchivePage })));
@@ -148,6 +150,7 @@ const settingsSections = [
   { key: 'automation', label: '排期与推送', Icon: Bolt },
   { key: 'data', label: '数据与备份', Icon: Database },
   { key: 'pairing', label: '扩展配对', Icon: LayoutGrid },
+  { key: 'system', label: '系统管理', Icon: LayoutDashboard },
   { key: 'navigation', label: '菜单维护', Icon: Settings }
 ];
 const X_ASSISTANT_KEYS = ['x-overview', 'daily-tweets', 'library', 'archive', 'materials', 'replies', 'style', 'analytics-v2'];
@@ -291,7 +294,26 @@ function AppInner() {
     if (data.stocks) setStockPositions(data.stocks.positions || []);
     setLoadFailure(data.error ? { page, message: data.error } : null);
   };
-  function navigate(nextPage, entityId) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    function shortcut(event) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey || event.isComposing) return;
+      if (!searchOpen && document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      if (!event.repeat) setSearchOpen(open => !open);
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [searchOpen]);
+
+  function choose(item) {
+    setSearchOpen(false);
+    if (item.action === 'backup') return setBackupOpen(true);
+    if (item.action === 'theme') return setThemeMode(current => current === 'dark' ? 'light' : 'dark');
+    navigate(item.page, item.id, item);
+  }
+
+  function navigate(nextPage, entityId, command) {
     const resolvedPage = nextPage === 'calendar' ? 'dashboard-v2' : nextPage;
     const path = PAGE_PATHS[resolvedPage];
     if (!path) return;
@@ -299,7 +321,10 @@ function AppInner() {
     if (resolvedPage === 'library' && entityId) setFilters({ topic: '', language: '', status: '' });
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     setPage(resolvedPage);
-    setNavigationTarget(entityId ? { page: resolvedPage, entityId: String(entityId) } : null);
+    if (command?.section) setSettingsSection(command.section);
+    setNavigationTarget(entityId || command?.create ? {
+      page: resolvedPage, entityId: entityId ? String(entityId) : null, create: command?.create, status: command?.status
+    } : null);
   }
   useEffect(() => {
     const onPop = () => {
@@ -417,6 +442,9 @@ function AppInner() {
       </aside>
       <main className="relative min-w-0 flex-1 flex flex-col px-14 py-11">
         <div className="page-theme-toggle flex items-center gap-3">
+          <Button size="sm" variant="outline" aria-label="全局搜索" aria-keyshortcuts="Meta+K Control+K" onClick={() => setSearchOpen(true)}>
+            搜索 <kbd className="text-xs text-foreground-muted">⌘ K</kbd>
+          </Button>
           <label className="flex items-center gap-2 text-sm" title="切换明暗主题">
             <Switch aria-label="切换明暗主题" checked={themeMode === 'dark'} onCheckedChange={(checked) => setThemeMode(checked ? 'dark' : 'light')} />
             <span>{themeMode === 'dark' ? '暗' : '明'}</span>
@@ -444,27 +472,27 @@ function AppInner() {
                 {page === 'dashboard-v2' && dashboard && <DashboardPage dashboard={dashboard} stockPositions={stockPositions} onRefresh={refresh} onNavigate={navigate} onTaskToggle={toggleTask} />}
                 {page === 'x-overview' && dashboard && <XOverviewPage dashboard={dashboard} candidateEvent={candidateEvent} candidatePlan={candidatePlan} />}
                 {page === 'daily-tweets' && <DailyTweetsPage modelSettings={modelSettings} onNavigate={(target) => { if (target === 'settings') setSettingsSection('model'); navigate(target); }} onDirtyChange={setDailyTweetsDirty} />}
-                {page === 'expiring' && <ExpiringItemsPage focusId={navigationTarget?.page === 'expiring' ? navigationTarget.entityId : null} />}
+                {page === 'expiring' && <ExpiringItemsPage command={navigationTarget} focusId={navigationTarget?.page === 'expiring' ? navigationTarget.entityId : null} />}
                 {page === 'overseas' && <OverseasPage />}
-                {page === 'tasks' && <TaskPage focusId={navigationTarget?.page === 'tasks' ? navigationTarget.entityId : null} />}
+                {page === 'tasks' && <TaskPage command={navigationTarget} focusId={navigationTarget?.page === 'tasks' ? navigationTarget.entityId : null} />}
                 {page === 'library' && <LibraryPage topics={topics} filters={filters} setFilters={setFilters} packs={packs} filteredPacks={filteredPacks} candidateArchive={archiveCandidateCopy} candidateEvent={candidateEvent} candidatePlan={candidatePlan} focusId={navigationTarget?.page === 'library' ? navigationTarget.entityId : null} />}
                 {page === 'archive' && <ContentArchivePage entries={contentArchive} onPerformance={setArchivePerformance} />}
                 {page === 'materials' && <MaterialsPage materials={materials} materialInput={materialInput} setMaterialInput={setMaterialInput} addMaterial={addMaterial} />}
                 {page === 'replies' && <RepliesPage replies={replies} />}
                 {page === 'ai-overview' && <AIDashboardPage modelSettings={modelSettings} onNavigate={navigate} />}
-                {page === 'ai-prompts' && <PromptPage />}
+                {page === 'ai-prompts' && <PromptPage command={navigationTarget} />}
                 {page === 'ai-skills' && <SkillsPage />}
                 {page === 'style' && style && <StylePage style={style} withFeedback={withFeedback} refresh={refresh} />}
                 {page === 'analytics-v2' && <AnalyticsPage packs={packs} tasks={dashboard?.tasks || []} expiringItems={dashboard?.expiringItems || []} />}
 
-                {page === 'stock-entry-plans' && <StockEntryPlansPage />}
+                {page === 'stock-entry-plans' && <StockEntryPlansPage command={navigationTarget} />}
                 {page === 'stock-market' && <StockMarketPage />}
-                {page === 'stock-positions' && <StockPositionsPage />}
+                {page === 'stock-positions' && <StockPositionsPage command={navigationTarget} />}
                 {page === 'stock-events' && <StockEventsPage />}
                 {page === 'stock-research' && <StockResearchPage positions={stockPositions} />}
                 {page === 'menstrual-cycle' && <MenstrualCyclePage />}
                 {page === 'kindle' && <KindlePage />}
-                {page === 'programming-records' && <ProgrammingRecordsPage />}
+                {page === 'programming-records' && <ProgrammingRecordsPage command={navigationTarget} />}
               </Suspense>
             </LoadBoundary>
           </div>
@@ -486,6 +514,11 @@ function AppInner() {
               </Navigation>
             </div>
             <div className="col-span-24 min-w-0 lg:col-span-20 overflow-y-auto">
+              {settingsSection === 'system' && <LoadBoundary>
+                <Suspense fallback={<div role="status">正在读取系统状态…</div>}>
+                  <SystemCenter onBackup={() => setBackupOpen(true)} onSchedules={() => setSettingsSection('automation')} />
+                </Suspense>
+              </LoadBoundary>}
               {settingsSection === 'model' && (
                 <>
                   <SectionCard title="模型连接">
@@ -619,6 +652,11 @@ function AppInner() {
           </div>
         )}
       </main>
+        {searchOpen && <LoadBoundary><Suspense fallback={<div role="status">正在打开搜索…</div>}>
+          <CommandPalette pages={Array.from(pageLabels, ([page, alias]) => ({
+            page, alias, label: '页面', title: navigationGroups.flatMap(group => group.items).find(item => item.key === page)?.label || alias
+          }))} close={() => setSearchOpen(false)} choose={choose} />
+        </Suspense></LoadBoundary>}
         <Dialog open={backupOpen} onOpenChange={setBackupOpen}>
           <DialogContent className="sm:w-110">
             <DialogHeader>

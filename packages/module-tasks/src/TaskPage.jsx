@@ -26,13 +26,18 @@ function dueStatus(task) {
   const label = daysLeft > 0 ? `剩 ${daysLeft} 天` : daysLeft === 0 ? '今天到期' : `已逾期 ${-daysLeft} 天`;
   return { progress, label };
 }
-function TaskPage({ focusId = null }) {
+function TaskPage({ focusId = null, command }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState('open');
+  const [status, setStatus] = useState(command?.status === 'completed' ? 'completed' : 'open');
   const [input, setInput] = useState({ title: '', notes: '', category: '', dueDate: '' });
   const [createOpen, setCreateOpen] = useState(false);
+  useEffect(() => {
+    if (command?.create) setCreateOpen(true);
+    if (command?.entityId) setStatus(command.status === 'completed' ? 'completed' : 'open');
+    if (command?.create) setStatus('open');
+  }, [command]);
   const load = async () => { setLoading(true); try { setTasks((await api(`/tasks?status=${status}`)).tasks); } finally { setLoading(false); } };
   useEffect(() => { load().catch(() => setTasks([])); }, [status]);
 

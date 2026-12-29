@@ -2,6 +2,7 @@ const { createId, asIso, parseJson } = require('./modules/shared');
 const { createRecordsService, normalizeProgrammingText } = require('./modules/records');
 const { createPromptsService } = require('./modules/prompts');
 const { createSkillsService } = require('./modules/skills');
+const { createSearch, createSystemStatus } = require('./modules/workspace');
 const { createTasksService } = require('./modules/tasks');
 const { createCycleService } = require('./modules/cycle');
 const { createStockService } = require('./modules/stock');
@@ -1515,6 +1516,9 @@ function createContentHub(options = {}) {
     }
   }
 
+  const search = createSearch(db);
+  const systemStatus = createSystemStatus({ db, dataDirectory, listSchedules, runtime: options.runtime });
+
   async function handle(request, response) {
     const url = new URL(request.url, 'http://127.0.0.1');
     const { pathname } = url;
@@ -1529,6 +1533,21 @@ function createContentHub(options = {}) {
       if (request.method === 'GET' && pathname === '/v1/pairing-code') return sendJson(response, 200, pairingCode());
       if (request.method === 'POST' && pathname === '/v1/pairings') return sendJson(response, 201, createExtensionToken(origin, (await parseRequest(request)).code));
       if (!isAuthorizedExtension(request)) return sendJson(response, 401, { error: '本机服务未配对或访问令牌已失效。' });
+      if (pathname === '/v1/search' || pathname.startsWith('/v1/system/')) {
+        if (response.extensionOrigin || request.headers['sec-fetch-site'] === 'cross-site') {
+          return sendJson(response, 403, { error: '仅限工作台页面访问。' });
+        }
+        if (request.method === 'POST' && pathname === '/v1/search') {
+          return sendJson(response, 200, { results: search(await parseRequest(request)) });
+        }
+        if (request.method === 'GET' && pathname === '/v1/system/status') return sendJson(response, 200, await systemStatus());
+        if (request.method === 'POST' && pathname === '/v1/system/check') {
+          return sendJson(response, 200, {
+            main: db.pragma('main.quick_check', { simple: true }) === 'ok',
+            stock: db.pragma('stock.quick_check', { simple: true }) === 'ok'
+          });
+        }
+      }
       if (request.method === 'GET' && pathname === '/v1/dashboard') return sendJson(response, 200, await getDashboard());
       if (request.method === 'GET' && pathname === '/v1/materials') return sendJson(response, 200, { materials: listMaterials() });
       if (request.method === 'POST' && pathname === '/v1/materials') return sendJson(response, 201, { material: createMaterial(await parseRequest(request)) });

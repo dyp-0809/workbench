@@ -21,7 +21,14 @@ const skillSources = [
   { id: 'codex', label: 'Codex', directory: path.join(os.homedir(), '.codex', 'skills'), followSymlinks: true },
   { id: 'hermes', label: 'Hermes', directory: path.join(os.homedir(), '.hermes', 'skills'), followSymlinks: true }
 ];
+const runtime = { logs: path.join(os.homedir(), 'Library', 'Logs', 'workbench'), events: [] };
+function recordEvent(label) {
+  runtime.events.push({ time: Date.now(), label });
+  if (runtime.events.length > 12) runtime.events.shift();
+}
+
 const hub = createContentHub({
+  runtime,
   staticDirectory: path.join(__dirname, '..', '..', 'packages', 'shell', 'dist'),
   skillSources,
   generator: generateDailyCandidates,
@@ -43,19 +50,25 @@ async function runScheduledWork() {
   const result = await hub.runDueSchedules(generateDailyCandidates);
   if (result.created.length) process.stderr.write(`已生成 ${result.created.length} 个定时内容包\n`);
   const reminders = await hub.runExpiringReminders();
+  recordEvent('定时检查完成');
   if (reminders.pushed) process.stderr.write(`已推送 ${reminders.pushed} 条到期提醒\n`);
 }
 
 async function start() {
   const address = await hub.listen(port, host);
+  recordEvent('服务启动');
   process.stderr.write(`X Assistant Content Hub 正在 http://${host}:${address.port} 运行\n`);
   try {
     await runScheduledWork();
   } catch (error) {
+    recordEvent('定时检查失败');
     process.stderr.write(`定时任务检查失败：${error.message}\n`);
   }
   const timer = setInterval(() => {
-    runScheduledWork().catch((error) => process.stderr.write(`定时任务检查失败：${error.message}\n`));
+    runScheduledWork().catch((error) => {
+      recordEvent('定时检查失败');
+      process.stderr.write(`定时任务检查失败：${error.message}\n`);
+    });
   }, 60_000);
   const stop = async () => { clearInterval(timer); await hub.close(); process.exit(0); };
   process.once('SIGINT', stop);

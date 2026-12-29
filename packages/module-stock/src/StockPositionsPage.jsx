@@ -159,7 +159,7 @@ function StockPositionForm({ value, onChange, symbols, symbolListId, allowCurren
   );
 }
 
-function StockPositionsPage() {
+function StockPositionsPage({ command }) {
   const [positions, setPositions] = useState([]);
   const [soldPositions, setSoldPositions] = useState([]);
   const [deposits, setDeposits] = useState([]);
@@ -197,6 +197,16 @@ function StockPositionsPage() {
   const [detailItem, setDetailItem] = useState(null);
   const [overviewPanel, setOverviewPanel] = useState(null);
   const reduceMotion = useReducedMotion();
+  const openedCommand = useRef(null);
+  useEffect(() => {
+    if (!command?.entityId || openedCommand.current === command) return;
+    const item = positions.find(row => row.id === command.entityId);
+    if (item) {
+      openedCommand.current = command;
+      setMarket(item.assetType === 'crypto' ? 'CRYPTO' : item.market);
+      setDetailItem(item);
+    }
+  }, [positions, command]);
 
   const load = async () => {
     if (!mounted.current) return false;

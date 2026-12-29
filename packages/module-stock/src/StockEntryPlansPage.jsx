@@ -83,7 +83,7 @@ function EntryPlanForm({ value, onChange, symbols, symbolListId }) {
   );
 }
 
-function StockEntryPlansPage() {
+function StockEntryPlansPage({ command }) {
   const [plans, setPlans] = useState([]);
   const [symbols, setSymbols] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -101,6 +101,14 @@ function StockEntryPlansPage() {
   const marketRefreshLock = useRef(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [distanceSort, setDistanceSort] = useState('original');
+  useEffect(() => {
+    if (command?.create) setCreateOpen(true);
+    if (command?.entityId) setStatusFilter('all');
+  }, [command]);
+  useEffect(() => {
+    if (!command?.entityId || loading) return;
+    document.querySelector('[data-focus-target="entry"]')?.scrollIntoView({ block: 'center' });
+  }, [command, plans, loading, statusFilter]);
   const visiblePlans = selectEntryPlans(plans, marketData, statusFilter, distanceSort);
 
   const load = async () => {
@@ -207,7 +215,7 @@ function StockEntryPlansPage() {
                 const quote = marketData[plan.id];
                 const distance = getEntryPriceDistance(quote?.currentPrice, plan.entryPrice);
                 const forwardPEColor = quote?.forwardPE > 30 ? 'var(--loss)' : quote?.forwardPE < 30 ? 'var(--profit)' : undefined;
-                return <TableRow key={plan.id}>
+                return <TableRow key={plan.id} data-focus-target={command?.entityId === plan.id ? 'entry' : undefined}>
                   <TableCell><div className="flex flex-wrap items-center gap-1.5"><span className="font-medium">{plan.symbol}</span><Badge variant="outline" size="sm">{MARKET_LABEL[plan.market] || plan.market}</Badge></div>{plan.name && <div className="text-xs text-foreground-muted">{plan.name}</div>}</TableCell>
                   <TableCell className="font-medium tabular-nums">{Number.isFinite(plan.entryPrice) && plan.entryPrice > 0 ? <AnimatedMoney value={plan.entryPrice} market={plan.market} /> : '—'}</TableCell>
                   <TableCell className="min-w-44 tabular-nums">{Number.isFinite(quote?.currentPrice) && quote.currentPrice > 0 ? <><div><AnimatedMoney value={quote.currentPrice} market={plan.market} /></div>{quote.priceUpdatedAt && <div className="text-xs text-foreground-muted">{new Date(quote.priceUpdatedAt).toLocaleString('zh-CN', { hour12: false })}</div>}</> : '—'}

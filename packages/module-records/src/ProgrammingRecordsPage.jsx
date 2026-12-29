@@ -689,7 +689,7 @@ function CategoryManager({ open, onOpenChange, categories, onChanged }) {
   );
 }
 
-function ProgrammingRecordsPage() {
+function ProgrammingRecordsPage({ command }) {
   const [records, setRecords] = useState([]);
   const [categories, setCategories] = useState([]);
   const [total, setTotal] = useState(0);
@@ -837,6 +837,11 @@ function ProgrammingRecordsPage() {
     setDetailError('');
     setDetailLoading(false);
   }
+
+  useEffect(() => {
+    if (command?.create) openCreate();
+    else if (command?.entityId) openDetails({ id: command.entityId });
+  }, [command]);
 
   async function openDetails(record) {
     const requestId = ++detailRequestRef.current;

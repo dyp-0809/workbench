@@ -93,13 +93,16 @@ function ExpiringForm({ value, onChange, tags = [] }) {
   );
 }
 
-function ExpiringItemsPage({ focusId = null }) {
+function ExpiringItemsPage({ focusId = null, command }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [bark, setBark] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [input, setInput] = useState({ name: '', notes: '', category: '', mode: 'once', dueAt: null, intervalValue: 1, intervalUnit: 'day', advanceValue: 0, advanceUnit: 'day' });
+  useEffect(() => {
+    if (command?.create) setCreateOpen(true);
+  }, [command]);
   const load = async () => { setLoading(true); try { setItems((await api('/expiring-items')).items); } finally { setLoading(false); } };
   useEffect(() => { load().catch(() => setItems([])); api('/bark-settings').then(setBark).catch(() => {}); }, []);
 

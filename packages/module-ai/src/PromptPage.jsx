@@ -268,7 +268,7 @@ function PromptCard({ prompt, onPreview, onEdit, onCopy, onToggle, onDelete, ind
   );
 }
 
-function PromptPage() {
+function PromptPage({ command }) {
   const [prompts, setPrompts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [shortPrompts, setShortPrompts] = useState([]);
@@ -354,6 +354,17 @@ function PromptPage() {
     setFilters(updated);
     syncPromptFilters(updated);
   }
+
+  useEffect(() => {
+    let active = true;
+    if (command?.create) openCreate();
+    else if (command?.entityId) {
+      api('/prompts/' + encodeURIComponent(command.entityId)).then(({ prompt }) => {
+        if (active) setPreviewPrompt(prompt);
+      }).catch(error => { if (active) setLoadError(error.message); });
+    }
+    return () => { active = false; };
+  }, [command]);
 
   function openCreate() {
     setEditingPrompt(null);
